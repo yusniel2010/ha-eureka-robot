@@ -29,6 +29,9 @@ WORK_STATES = {
     22: "finding_station",
     23: "location_reminder",
 }
+# Station work the robot returns for during a task (water, mop wash, drain, dust).
+MID_TASK_STATION = {2, 3, 9, 10, 11, 13}
+
 STATION_STATES = {
     0: "idle",
     1: "charging",
@@ -127,6 +130,11 @@ class Status:
         if self.work_status == 9 or self.station_status == 6:
             return "error"
         if self.work_status in (2, 4, 13, 14, 16, 18):
+            # Back at the station mid-job to wash mops, refill or empty: the task goes on.
+            if self.has_task and (
+                self.work_status in (13, 14) or self.station_status in MID_TASK_STATION
+            ):
+                return "cleaning"
             return "docked"
         if self.work_status in (1, 22):
             return "returning"

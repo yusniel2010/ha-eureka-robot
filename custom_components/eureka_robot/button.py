@@ -31,10 +31,6 @@ class EurekaStationButton(EurekaEntity, ButtonEntity):
         self._attr_translation_key = key
         self.action, self._attr_icon = ACTIONS[key]
 
-    @property
-    def available(self):
-        return super().available and self.coordinator.data.activity == "docked"
-
     async def async_press(self):
         if self.action == "recheck_water":
             await self.coordinator.recheck_water()

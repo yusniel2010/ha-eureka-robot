@@ -185,7 +185,7 @@
     },
     "select": {
       "water_level": {
-        "name": "Agua"
+        "name": "Intensidad de fregado"
       },
       "clean_mode": {
         "name": "Modo de limpieza",

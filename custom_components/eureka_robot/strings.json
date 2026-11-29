@@ -185,7 +185,7 @@
     },
     "select": {
       "water_level": {
-        "name": "Water level"
+        "name": "Mopping intensity"
       },
       "clean_mode": {
         "name": "Cleaning mode",

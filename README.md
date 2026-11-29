@@ -50,8 +50,8 @@ Setup fields:
 | Vacuum | Start, pause, stop, return to dock, suction level, **clean area** (rooms mapped to your Home Assistant areas). Room list in the `rooms` attribute. |
 | Sensors | Battery, status, station status, cleaned area, cleaning time, robot fault, station fault (readable text; raw code in the `code` attribute). |
 | Binary sensors | Problem, mop installed, water shortage. |
-| Selects | Cleaning mode, water level, room. |
-| Buttons | Wash mops, empty dust, dry mops, stop drying, clean station, **check water**, **clean room** (cleans the room picked in the Room select). Station buttons work only while the robot is docked. |
+| Selects | Cleaning mode, mopping intensity, room. |
+| Buttons | Wash mops, empty dust, dry mops, stop drying, clean station, **check water**, **clean room** (cleans the room picked in the Room select). Station buttons work only while the robot is docked; pressing one elsewhere shows an error. |
 | Service | `eureka_robot.clean_rooms`: clean selected room IDs from the `rooms` attribute. |
 
 **Check water:** after refilling the clean-water tank, the station keeps the "tank empty" alert (red light) until it pumps water again. This button starts a mop wash, stops it as soon as the alert clears (about 2 seconds) and reports an error if the tank still reads empty. You'll hear the station briefly.
@@ -112,7 +112,7 @@ entity: vacuum.eureka_j15_pro_ultra
 1. Check that the integration is set up and the `vacuum` entity exists.
 2. Enable **Advanced mode** in your user profile if you don't see Resources.
 3. Go to **Settings → Dashboards → ⋮ → Resources → Add resource**:
-   - **URL:** `/eureka_robot/eureka-robot-card.js?v=0.5.3`
+   - **URL:** `/eureka_robot/eureka-robot-card.js?v=0.6.0`
    - **Type:** JavaScript module
 4. Save and fully reload the browser (`Ctrl+Shift+R` / `Cmd+Shift+R`).
 
@@ -121,7 +121,7 @@ Opening that URL on your Home Assistant address must show JavaScript code. A **4
 If you manage resources in YAML, add this once to `lovelace.resources`:
 
 ```yaml
-- url: /eureka_robot/eureka-robot-card.js?v=0.5.3
+- url: /eureka_robot/eureka-robot-card.js?v=0.6.0
   type: module
 ```
 
@@ -208,8 +208,8 @@ Campos de configuración:
 | Aspiradora | Iniciar, pausar, detener, volver a la base, nivel de succión, **limpiar área** (habitaciones asignadas a tus áreas de Home Assistant). Lista de cuartos en el atributo `rooms`. |
 | Sensores | Batería, estado, estado de la base, área limpiada, tiempo de limpieza, falla del robot, falla de la base (texto legible; código en el atributo `code`). |
 | Sensores binarios | Problema, mopa instalada, sin agua. |
-| Selectores | Modo de limpieza, nivel de agua, habitación. |
-| Botones | Lavar mopas, vaciar polvo, secar mopas, detener secado, limpiar base, **revisar agua**, **limpiar habitación** (limpia la elegida en el selector Habitación). Los botones de la base solo funcionan con el robot en la base. |
+| Selectores | Modo de limpieza, intensidad de fregado, habitación. |
+| Botones | Lavar mopas, vaciar polvo, secar mopas, detener secado, limpiar base, **revisar agua**, **limpiar habitación** (limpia la elegida en el selector Habitación). Los botones de la base solo funcionan con el robot en la base; si pulsas uno fuera de ella, muestra un error. |
 | Servicio | `eureka_robot.clean_rooms`: limpia los cuartos elegidos del atributo `rooms`. |
 
 **Revisar agua:** después de rellenar el tanque de agua limpia, la base mantiene la alerta de "tanque vacío" (luz roja) hasta que vuelve a bombear agua. Este botón inicia un lavado de mopas, lo detiene en cuanto la alerta se borra (unos 2 segundos) y avisa si el tanque sigue vacío. Se oye la base un momento.
@@ -270,7 +270,7 @@ entity: vacuum.eureka_j15_pro_ultra
 1. Comprueba que la integración esté configurada y que exista la entidad `vacuum`.
 2. Activa el **Modo avanzado** en tu perfil si no ves Recursos.
 3. Ve a **Ajustes → Paneles de control → ⋮ → Recursos → Añadir recurso**:
-   - **URL:** `/eureka_robot/eureka-robot-card.js?v=0.5.3`
+   - **URL:** `/eureka_robot/eureka-robot-card.js?v=0.6.0`
    - **Tipo:** Módulo JavaScript
 4. Guarda y recarga el navegador por completo (`Ctrl+Shift+R` / `Cmd+Shift+R`).
 
@@ -279,7 +279,7 @@ Esa URL, abierta en la dirección de tu Home Assistant, debe mostrar código Jav
 Si administras los recursos en YAML, añade esto una sola vez a `lovelace.resources`:
 
 ```yaml
-- url: /eureka_robot/eureka-robot-card.js?v=0.5.3
+- url: /eureka_robot/eureka-robot-card.js?v=0.6.0
   type: module
 ```
 

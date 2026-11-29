@@ -72,7 +72,11 @@ class EurekaRobotCard extends HTMLElement {
       @media(max-width:340px){ha-card{padding:14px}button{padding:10px}.actions,.station-actions{gap:6px}}
       </style><ha-card><header><svg class="icon" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="25" r="19" stroke="currentColor" stroke-width="2"/><rect x="18" y="10" width="12" height="7" rx="3" stroke="currentColor" stroke-width="2"/><path d="M13 32h22M20 23h8" stroke="currentColor" stroke-width="2"/></svg><div><h2></h2><p class="state" role="status"></p><p class="battery"></p></div></header><div class="alert" hidden><span></span></div><div class="actions"></div><div class="metrics"></div><div class="settings section" hidden></div><div class="station section" hidden><p></p><div class="station-actions"></div></div><div class="rooms section" hidden><h3></h3><div class="room-chips"></div><div class="room-footer actions"></div></div><p class="error" role="alert" hidden></p></ha-card>`;
     root.querySelector('h2').textContent=s?.attributes.friendly_name || 'Eureka';
-    root.querySelector('.state').textContent=offline ? w.offline : labels[s.state] || w.unknown;
+    const stationLabels=es ? {idle:'En espera',charging:'Cargando',filling_water:'Llenando agua',washing:'Lavando',drying:'Secando',air_drying:'Ventilando',error:'Error',charged:'Cargado',sleeping:'En reposo',self_cleaning:'Limpiando bandeja',emptying:'Vaciando polvo',cutting_hair:'Cortando pelo',waiting_to_charge:'Esperando carga',draining:'Vaciando agua'} : {};
+    // Busy station work (mop wash, refill, drying…) shows next to the robot state.
+    const st=entity('station_status'), stationText=known(st) ? stationLabels[st.state] || this._fmt(st) : '';
+    const busy=known(st) && !['idle','charging','charged','sleeping','waiting_to_charge'].includes(st.state) && ['docked','cleaning'].includes(s?.state);
+    root.querySelector('.state').textContent=offline ? w.offline : (labels[s.state] || w.unknown)+(busy ? ` · ${stationText}` : '');
     const battery=entity('battery'); root.querySelector('.battery').textContent=known(battery) ? `${battery.state}%` : '';
     const addButton=(parent,label,handler,enabled=true,primary=false)=>{
       const b=document.createElement('button');b.textContent=label;b.disabled=offline || this._busy || !enabled;
@@ -112,8 +116,7 @@ class EurekaRobotCard extends HTMLElement {
     }
     if ((features&32) && s?.attributes.fan_speed_list?.length) addSelect(w.fan,s.attributes.fan_speed_list,s.attributes.fan_speed,value=>this.call('vacuum','set_fan_speed',this._config.entity,{fan_speed:value}));
     const station=root.querySelector('.station');
-    const stationLabels=es ? {idle:'En espera',charging:'Cargando',filling_water:'Llenando agua',washing:'Lavando',drying:'Secando',air_drying:'Ventilando',error:'Error',charged:'Cargado',sleeping:'En reposo',self_cleaning:'Limpiando bandeja',emptying:'Vaciando polvo',cutting_hair:'Cortando pelo',waiting_to_charge:'Esperando carga',draining:'Vaciando agua'} : {};
-    const st=entity('station_status');station.querySelector('p').textContent=known(st) ? stationLabels[st.state] || this._fmt(st) : '';
+    station.querySelector('p').textContent=stationText;
     for (const [role,label] of [['wash_mops',w.wash],['empty_dust',w.empty],['dry_mops',w.dry],['stop_drying',w.stopDry],['clean_station',w.basin]]) {
       const id=find(role);if (!id) continue;station.hidden=false;
       addButton(station.querySelector('.station-actions'),label,()=>this.call('button','press',id),s?.state==='docked' && h.states[id]?.state!=='unavailable');
