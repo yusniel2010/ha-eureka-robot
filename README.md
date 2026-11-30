@@ -7,7 +7,15 @@ Control and monitor a **Eureka J15 Pro Ultra** from Home Assistant **over your l
 
 [Versión en español más abajo](#versión-en-español)
 
-> **Work in progress.** Unofficial project, not affiliated with or endorsed by Eureka or Midea. Only the J15 Pro Ultra has been tested: if you have another Eureka model, please try it and [open an issue](https://github.com/yusniel2010/ha-eureka-robot/issues) with what works and what doesn't.
+> **Work in progress.** Unofficial project, not affiliated with or endorsed by Eureka or Midea. Tested on the J15 Pro Ultra and, by a user, the J15 Evo Ultra (see [Tested models](#tested-models)). If you have another Eureka model, please try it and [open an issue](https://github.com/yusniel2010/ha-eureka-robot/issues) with what works and what doesn't.
+
+## Tested models
+
+| Model | Status | Notes |
+|---|---|---|
+| J15 Pro Ultra | Works | Development robot; every command verified live. |
+| J15 Evo Ultra | Works | Confirmed by a user ([#6](https://github.com/yusniel2010/ha-eureka-robot/issues/6)): firmware 8.65.99, fully local. |
+| E20 Plus | Not working | Does not answer the J15 protocol ([#4](https://github.com/yusniel2010/ha-eureka-robot/issues/4)). |
 
 ## Requirements
 
@@ -32,7 +40,7 @@ Setup fields:
 | Search automatically | Scans the private networks of Home Assistant's enabled network adapters for robots answering on TCP 12127. |
 | IP address (manual) | The robot's IP address or hostname. Setup checks that the robot answers before creating the entry. |
 | Network (advanced) | A private network in CIDR form (for example `192.168.20.0/24`) when the robot is on a different, routed network. |
-| Confirm model | Required: only the J15 Pro Ultra has been tested. |
+| Confirm model | Required: only the J15 Pro Ultra and J15 Evo Ultra are confirmed. |
 
 **Automatic discovery:** when the robot joins the network (or renews its IP), Home Assistant can show it under **Discovered** in **Devices & services**; confirm the model to add it.
 
@@ -165,7 +173,15 @@ Bug reports, ideas and pull requests are welcome in this repository: [open an is
 
 Controla y monitorea una **Eureka J15 Pro Ultra** desde Home Assistant **por tu red local**: sin cuenta de Eureka, sin nube y sin token. Incluye una tarjeta para el dashboard.
 
-> **En desarrollo.** Proyecto no oficial, no afiliado ni respaldado por Eureka ni Midea. Solo se ha probado con la J15 Pro Ultra: si tienes otro modelo de Eureka, pruébala y [abre un issue](https://github.com/yusniel2010/ha-eureka-robot/issues) con lo que funciona y lo que no.
+> **En desarrollo.** Proyecto no oficial, no afiliado ni respaldado por Eureka ni Midea. Probada en la J15 Pro Ultra y, por un usuario, en la J15 Evo Ultra (ver [Modelos probados](#modelos-probados)). Si tienes otro modelo de Eureka, pruébala y [abre un issue](https://github.com/yusniel2010/ha-eureka-robot/issues) con lo que funciona y lo que no.
+
+## Modelos probados
+
+| Modelo | Estado | Notas |
+|---|---|---|
+| J15 Pro Ultra | Funciona | Robot de desarrollo; todos los comandos verificados en vivo. |
+| J15 Evo Ultra | Funciona | Confirmado por un usuario ([#6](https://github.com/yusniel2010/ha-eureka-robot/issues/6)): firmware 8.65.99, totalmente local. |
+| E20 Plus | No funciona | No responde al protocolo de la J15 ([#4](https://github.com/yusniel2010/ha-eureka-robot/issues/4)). |
 
 ## Requisitos
 
@@ -190,7 +206,7 @@ Campos de configuración:
 | Buscar automáticamente | Revisa las redes privadas de los adaptadores de red activos de Home Assistant buscando robots que respondan en el puerto TCP 12127. |
 | Dirección IP (manual) | La IP o el nombre de host del robot. Antes de crear la entrada se comprueba que el robot responda. |
 | Red (avanzado) | Una red privada en formato CIDR (por ejemplo `192.168.20.0/24`) cuando el robot está en otra red enrutada. |
-| Confirmar modelo | Obligatorio: solo se ha probado con la J15 Pro Ultra. |
+| Confirmar modelo | Obligatorio: solo están confirmadas la J15 Pro Ultra y la J15 Evo Ultra. |
 
 **Descubrimiento automático:** cuando el robot se conecta a la red (o renueva su IP), Home Assistant puede mostrarlo en **Descubiertos** dentro de **Dispositivos y servicios**; confirma el modelo para añadirlo.
 
