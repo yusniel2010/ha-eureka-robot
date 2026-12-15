@@ -278,9 +278,25 @@
     "step": {
       "init": {
         "title": "Cloud map (experimental)",
-        "description": "Experimental. Shows the live map from the Eureka cloud; robot control stays local. Needs your account's MQTT client certificate and private key (PEM), which the official app does not export yet. Certificate stored: {has_certificate}. Leave the certificate empty to keep the stored one; turning the map off deletes it.",
+        "description": "Shows the live map from the Eureka cloud; robot control stays local. Cloud map is currently {state}.",
+        "menu_options": {
+          "sign_in": "Sign in with your Eureka email and password",
+          "certificate": "Advanced: paste the account certificate",
+          "disable": "Turn off and forget the certificate"
+        }
+      },
+      "sign_in": {
+        "title": "Sign in to Eureka",
+        "description": "Only works for accounts created with an email and password (not Google or Facebook sign-in; for those use the certificate option). Home Assistant signs in once to fetch the map certificate and keeps only that certificate, never your password.",
         "data": {
-          "cloud_map": "Enable cloud map",
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "certificate": {
+        "title": "Account certificate",
+        "description": "Certificate and private key (PEM) of your account's MQTT client. Certificate stored: {has_certificate}. Leave the PEM empty to keep the stored one.",
+        "data": {
           "cloud_device_id": "Cloud device ID",
           "certificate": "Certificate and private key (PEM)",
           "cloud_broker": "Cloud broker"
@@ -288,6 +304,9 @@
       }
     },
     "error": {
+      "invalid_auth": "Wrong email or password, or this account signs in with Google or Facebook.",
+      "cannot_connect": "The Eureka cloud cannot be reached.",
+      "cloud_error": "The Eureka cloud answered with an unexpected error.",
       "invalid_certificate": "Paste a PEM with both the certificate and its private key.",
       "invalid_device_id": "The cloud device ID is a number."
     }

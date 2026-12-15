@@ -7,7 +7,12 @@ import voluptuous as vol
 from homeassistant.components import network
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.core import callback
-from homeassistant.helpers.selector import TextSelector, TextSelectorConfig
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers.device_registry import format_mac
 
@@ -21,6 +26,7 @@ from .cloud import (
 )
 from .const import DOMAIN
 from .protocol.client import EurekaClient
+from .protocol.cloud_login import CloudAuthError, CloudError, CloudUnreachable, login
 from .protocol.discovery import discover_networks, networks_from_adapters, parse_network
 from .protocol.errors import EurekaError
 from .util import is_mac, mac_for_host
@@ -238,35 +244,83 @@ class EurekaOptionsFlow(OptionsFlow):
     """Experimental cloud map; local control never depends on it."""
 
     async def async_step_init(self, user_input=None):
+        enabled = bool(self.config_entry.options.get(CONF_CLOUD_MAP))
+        menu = ["sign_in", "certificate"] + (["disable"] if enabled else [])
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=menu,
+            description_placeholders={"state": "on" if enabled else "off"},
+        )
+
+    async def async_step_sign_in(self, user_input=None):
+        """Log in once to fetch the certificate. The password is never stored."""
+        errors = {}
+        if user_input is not None:
+            try:
+                creds = await login(
+                    async_get_clientsession(self.hass),
+                    user_input["email"].strip(),
+                    user_input["password"],
+                )
+            except CloudAuthError:
+                errors["base"] = "invalid_auth"
+            except CloudUnreachable:
+                errors["base"] = "cannot_connect"
+            except CloudError:
+                errors["base"] = "cloud_error"
+            else:
+                return self.async_create_entry(
+                    data={
+                        CONF_CLOUD_MAP: True,
+                        CONF_DEVICE_ID: creds.device_id,
+                        CONF_CERTIFICATE: creds.certificate,
+                        CONF_BROKER: creds.broker,
+                    }
+                )
+        return self.async_show_form(
+            step_id="sign_in",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("email"): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.EMAIL)
+                    ),
+                    vol.Required("password"): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_certificate(self, user_input=None):
+        """Advanced: paste the account certificate yourself."""
         options = self.config_entry.options
         errors = {}
         if user_input is not None:
             pem = (user_input.get(CONF_CERTIFICATE) or "").strip() or options.get(CONF_CERTIFICATE, "")
             device_id = (user_input.get(CONF_DEVICE_ID) or "").strip()
-            if user_input[CONF_CLOUD_MAP]:
-                if not device_id.isdigit():
-                    errors[CONF_DEVICE_ID] = "invalid_device_id"
-                elif not pem or not await self.hass.async_add_executor_job(
-                    validate_certificate,
-                    pem,
-                    self.hass.config.path(".storage", f"eureka_robot_{self.config_entry.entry_id}.check"),
-                ):
-                    errors[CONF_CERTIFICATE] = "invalid_certificate"
+            if not device_id.isdigit():
+                errors[CONF_DEVICE_ID] = "invalid_device_id"
+            elif not pem or not await self.hass.async_add_executor_job(
+                validate_certificate,
+                pem,
+                self.hass.config.path(".storage", f"eureka_robot_{self.config_entry.entry_id}.check"),
+            ):
+                errors[CONF_CERTIFICATE] = "invalid_certificate"
             if not errors:
-                data = {
-                    CONF_CLOUD_MAP: user_input[CONF_CLOUD_MAP],
-                    CONF_DEVICE_ID: device_id,
-                    CONF_BROKER: (user_input.get(CONF_BROKER) or DEFAULT_BROKER).strip(),
-                }
-                if user_input[CONF_CLOUD_MAP] and pem:
-                    data[CONF_CERTIFICATE] = pem
-                return self.async_create_entry(data=data)
+                return self.async_create_entry(
+                    data={
+                        CONF_CLOUD_MAP: True,
+                        CONF_DEVICE_ID: device_id,
+                        CONF_CERTIFICATE: pem,
+                        CONF_BROKER: (user_input.get(CONF_BROKER) or DEFAULT_BROKER).strip(),
+                    }
+                )
         return self.async_show_form(
-            step_id="init",
+            step_id="certificate",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_CLOUD_MAP, default=options.get(CONF_CLOUD_MAP, False)): bool,
-                    vol.Optional(CONF_DEVICE_ID, default=options.get(CONF_DEVICE_ID, "")): str,
+                    vol.Required(CONF_DEVICE_ID, default=options.get(CONF_DEVICE_ID, "")): str,
                     # Never echo the stored key back into the form.
                     vol.Optional(CONF_CERTIFICATE): TextSelector(TextSelectorConfig(multiline=True)),
                     vol.Optional(CONF_BROKER, default=options.get(CONF_BROKER, DEFAULT_BROKER)): str,
@@ -275,3 +329,7 @@ class EurekaOptionsFlow(OptionsFlow):
             errors=errors,
             description_placeholders={"has_certificate": "yes" if options.get(CONF_CERTIFICATE) else "no"},
         )
+
+    async def async_step_disable(self, user_input=None):
+        """Turn the map off and forget the stored certificate."""
+        return self.async_create_entry(data={CONF_CLOUD_MAP: False})

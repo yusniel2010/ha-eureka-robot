@@ -278,9 +278,25 @@
     "step": {
       "init": {
         "title": "Mapa en la nube (experimental)",
-        "description": "Experimental. Muestra el mapa en vivo desde la nube de Eureka; el control del robot sigue siendo local. Necesita el certificado de cliente MQTT de tu cuenta y su clave privada (PEM), que la app oficial todavía no permite exportar. Certificado guardado: {has_certificate}. Deja el certificado vacío para conservar el guardado; al desactivar el mapa se borra.",
+        "description": "Muestra el mapa en vivo desde la nube de Eureka; el control del robot sigue siendo local. El mapa en la nube está {state}.",
+        "menu_options": {
+          "sign_in": "Iniciar sesión con tu correo y contraseña de Eureka",
+          "certificate": "Avanzado: pegar el certificado de la cuenta",
+          "disable": "Desactivar y olvidar el certificado"
+        }
+      },
+      "sign_in": {
+        "title": "Iniciar sesión en Eureka",
+        "description": "Solo funciona con cuentas creadas con correo y contraseña (no con inicio de sesión de Google o Facebook; para esas usa la opción del certificado). Home Assistant inicia sesión una vez para obtener el certificado del mapa y guarda solo ese certificado, nunca tu contraseña.",
         "data": {
-          "cloud_map": "Activar mapa en la nube",
+          "email": "Correo",
+          "password": "Contraseña"
+        }
+      },
+      "certificate": {
+        "title": "Certificado de la cuenta",
+        "description": "Certificado y clave privada (PEM) del cliente MQTT de tu cuenta. Certificado guardado: {has_certificate}. Deja el PEM vacío para conservar el guardado.",
+        "data": {
           "cloud_device_id": "ID del dispositivo en la nube",
           "certificate": "Certificado y clave privada (PEM)",
           "cloud_broker": "Servidor de la nube"
@@ -288,6 +304,9 @@
       }
     },
     "error": {
+      "invalid_auth": "Correo o contraseña incorrectos, o esta cuenta inicia sesión con Google o Facebook.",
+      "cannot_connect": "No se puede conectar con la nube de Eureka.",
+      "cloud_error": "La nube de Eureka respondió con un error inesperado.",
       "invalid_certificate": "Pega un PEM con el certificado y su clave privada.",
       "invalid_device_id": "El ID del dispositivo en la nube es un número."
     }
