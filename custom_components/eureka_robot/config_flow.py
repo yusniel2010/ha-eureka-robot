@@ -5,10 +5,20 @@ import re
 
 import voluptuous as vol
 from homeassistant.components import network
-from homeassistant.config_entries import ConfigFlow
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
+from homeassistant.core import callback
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers.device_registry import format_mac
 
+from .cloud import (
+    CONF_BROKER,
+    CONF_CERTIFICATE,
+    CONF_CLOUD_MAP,
+    CONF_DEVICE_ID,
+    DEFAULT_BROKER,
+    validate_certificate,
+)
 from .const import DOMAIN
 from .protocol.client import EurekaClient
 from .protocol.discovery import discover_networks, networks_from_adapters, parse_network
@@ -37,6 +47,11 @@ def normalize_host(value: str) -> str:
 
 class EurekaConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return EurekaOptionsFlow()
 
     def __init__(self):
         self._scan_task = None
@@ -217,3 +232,46 @@ class EurekaConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_reconfigure(self, user_input=None):
         return await self._form("reconfigure", user_input)
+
+
+class EurekaOptionsFlow(OptionsFlow):
+    """Experimental cloud map; local control never depends on it."""
+
+    async def async_step_init(self, user_input=None):
+        options = self.config_entry.options
+        errors = {}
+        if user_input is not None:
+            pem = (user_input.get(CONF_CERTIFICATE) or "").strip() or options.get(CONF_CERTIFICATE, "")
+            device_id = (user_input.get(CONF_DEVICE_ID) or "").strip()
+            if user_input[CONF_CLOUD_MAP]:
+                if not device_id.isdigit():
+                    errors[CONF_DEVICE_ID] = "invalid_device_id"
+                elif not pem or not await self.hass.async_add_executor_job(
+                    validate_certificate,
+                    pem,
+                    self.hass.config.path(".storage", f"eureka_robot_{self.config_entry.entry_id}.check"),
+                ):
+                    errors[CONF_CERTIFICATE] = "invalid_certificate"
+            if not errors:
+                data = {
+                    CONF_CLOUD_MAP: user_input[CONF_CLOUD_MAP],
+                    CONF_DEVICE_ID: device_id,
+                    CONF_BROKER: (user_input.get(CONF_BROKER) or DEFAULT_BROKER).strip(),
+                }
+                if user_input[CONF_CLOUD_MAP] and pem:
+                    data[CONF_CERTIFICATE] = pem
+                return self.async_create_entry(data=data)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_CLOUD_MAP, default=options.get(CONF_CLOUD_MAP, False)): bool,
+                    vol.Optional(CONF_DEVICE_ID, default=options.get(CONF_DEVICE_ID, "")): str,
+                    # Never echo the stored key back into the form.
+                    vol.Optional(CONF_CERTIFICATE): TextSelector(TextSelectorConfig(multiline=True)),
+                    vol.Optional(CONF_BROKER, default=options.get(CONF_BROKER, DEFAULT_BROKER)): str,
+                }
+            ),
+            errors=errors,
+            description_placeholders={"has_certificate": "yes" if options.get(CONF_CERTIFICATE) else "no"},
+        )

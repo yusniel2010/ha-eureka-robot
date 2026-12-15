@@ -252,6 +252,11 @@
       "smart_auto_empty": {
         "name": "Autovaciado inteligente"
       }
+    },
+    "image": {
+      "map": {
+        "name": "Mapa"
+      }
     }
   },
   "services": {
@@ -267,6 +272,24 @@
           "name": "Repeticiones"
         }
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Mapa en la nube (experimental)",
+        "description": "Experimental. Muestra el mapa en vivo desde la nube de Eureka; el control del robot sigue siendo local. Necesita el certificado de cliente MQTT de tu cuenta y su clave privada (PEM), que la app oficial todavía no permite exportar. Certificado guardado: {has_certificate}. Deja el certificado vacío para conservar el guardado; al desactivar el mapa se borra.",
+        "data": {
+          "cloud_map": "Activar mapa en la nube",
+          "cloud_device_id": "ID del dispositivo en la nube",
+          "certificate": "Certificado y clave privada (PEM)",
+          "cloud_broker": "Servidor de la nube"
+        }
+      }
+    },
+    "error": {
+      "invalid_certificate": "Pega un PEM con el certificado y su clave privada.",
+      "invalid_device_id": "El ID del dispositivo en la nube es un número."
     }
   }
 }

@@ -38,6 +38,7 @@ class EurekaCoordinator(DataUpdateCoordinator[Status]):
         self._wash_updated = 0.0
         self.drying_program = None
         self.mop_wash = None
+        self.cloud = None
 
     async def _async_update_data(self):
         try:

@@ -11,5 +11,6 @@ PLATFORMS = [
     Platform.SELECT,
     Platform.NUMBER,
     Platform.SWITCH,
+    Platform.IMAGE,
 ]
 VERSION = "0.7.0"

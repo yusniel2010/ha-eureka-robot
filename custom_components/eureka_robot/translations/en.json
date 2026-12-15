@@ -252,6 +252,11 @@
       "smart_auto_empty": {
         "name": "Smart auto-empty"
       }
+    },
+    "image": {
+      "map": {
+        "name": "Map"
+      }
     }
   },
   "services": {
@@ -267,6 +272,24 @@
           "name": "Repeats"
         }
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cloud map (experimental)",
+        "description": "Experimental. Shows the live map from the Eureka cloud; robot control stays local. Needs your account's MQTT client certificate and private key (PEM), which the official app does not export yet. Certificate stored: {has_certificate}. Leave the certificate empty to keep the stored one; turning the map off deletes it.",
+        "data": {
+          "cloud_map": "Enable cloud map",
+          "cloud_device_id": "Cloud device ID",
+          "certificate": "Certificate and private key (PEM)",
+          "cloud_broker": "Cloud broker"
+        }
+      }
+    },
+    "error": {
+      "invalid_certificate": "Paste a PEM with both the certificate and its private key.",
+      "invalid_device_id": "The cloud device ID is a number."
     }
   }
 }

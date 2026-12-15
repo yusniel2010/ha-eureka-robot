@@ -1,5 +1,7 @@
 """Local Eureka robot integration."""
 
+import logging
+import os
 from pathlib import Path
 
 import voluptuous as vol
@@ -11,11 +13,23 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_platform_entity_service
 
+from .cloud import (
+    CONF_BROKER,
+    CONF_CERTIFICATE,
+    CONF_CLOUD_MAP,
+    CONF_DEVICE_ID,
+    DEFAULT_BROKER,
+    EurekaCloudMap,
+    certificate_path,
+    write_certificate,
+)
 from .const import DOMAIN, PLATFORMS
 from .coordinator import EurekaCoordinator
 from .frontend import CARD_PATH, CARD_URL, async_register_card_resource
 from .protocol.client import EurekaClient
 from .util import is_mac, mac_for_host
+
+_LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -53,8 +67,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     await _async_migrate_unique_id_to_mac(hass, entry)
     entry.runtime_data = coordinator
+    await _async_start_cloud_map(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+async def _async_start_cloud_map(hass: HomeAssistant, entry: ConfigEntry, coordinator) -> None:
+    """Optional experimental live map; local control never depends on it."""
+    options = entry.options
+    path = certificate_path(hass, entry.entry_id)
+    if not options.get(CONF_CLOUD_MAP) or not options.get(CONF_CERTIFICATE) or not options.get(CONF_DEVICE_ID):
+        await hass.async_add_executor_job(_remove_file, path)
+        return
+    try:
+        await hass.async_add_executor_job(write_certificate, path, options[CONF_CERTIFICATE])
+        cloud = EurekaCloudMap(
+            hass, entry.entry_id, coordinator, path,
+            options[CONF_DEVICE_ID], options.get(CONF_BROKER) or DEFAULT_BROKER,
+        )
+        await cloud.async_start()
+    except Exception:  # noqa: BLE001 - the map is optional
+        _LOGGER.warning("Eureka cloud map could not start", exc_info=True)
+        return
+    coordinator.cloud = cloud
+    entry.async_on_unload(cloud.async_stop)
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def _async_migrate_unique_id_to_mac(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -72,3 +113,14 @@ async def _async_migrate_unique_id_to_mac(hass: HomeAssistant, entry: ConfigEntr
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.async_add_executor_job(_remove_file, certificate_path(hass, entry.entry_id))
+
+
+def _remove_file(path: str) -> None:
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
