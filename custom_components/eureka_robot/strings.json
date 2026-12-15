@@ -181,6 +181,9 @@
       },
       "clean_room": {
         "name": "Clean room"
+      },
+      "stop_washing": {
+        "name": "Stop washing"
       }
     },
     "select": {
@@ -198,6 +201,56 @@
       },
       "room": {
         "name": "Room"
+      },
+      "auto_empty_frequency": {
+        "name": "Manual auto-empty interval",
+        "state": {
+          "off": "Off",
+          "every_clean": "Every clean",
+          "every_3_cleans": "Every 3 cleans",
+          "every_5_cleans": "Every 5 cleans"
+        }
+      },
+      "tray_clean_frequency": {
+        "name": "Tray cleaning frequency",
+        "state": {
+          "off": "Off",
+          "every_clean": "Every clean",
+          "every_3_cleans": "Every 3 cleans",
+          "every_5_cleans": "Every 5 cleans"
+        }
+      },
+      "drying_program": {
+        "name": "Drying program",
+        "state": {
+          "hot_2h": "Hot air · 2 hours",
+          "hot_3h": "Hot air · 3 hours",
+          "air_6h": "Air drying · 6 hours"
+        }
+      },
+      "mop_wash_area": {
+        "name": "Mop wash frequency",
+        "state": {
+          "every_10_m2": "Every 10 m²",
+          "every_12_m2": "Every 12 m²",
+          "every_15_m2": "Every 15 m²"
+        }
+      }
+    },
+    "number": {
+      "voice_volume": {
+        "name": "Voice volume"
+      }
+    },
+    "switch": {
+      "carpet_boost": {
+        "name": "Carpet boost"
+      },
+      "auto_drying": {
+        "name": "Automatic drying"
+      },
+      "smart_auto_empty": {
+        "name": "Smart auto-empty"
       }
     }
   },

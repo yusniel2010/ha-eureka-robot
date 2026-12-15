@@ -1,157 +1,300 @@
-/* Local Eureka card. Uses only entities and capabilities supplied by HA. */
+/* Local Eureka card. Telemetry and commands come exclusively from HA entities. */
+const EUREKA_ICONS = {
+  play:'M9 5l11 7-11 7z', pause:'M8 5v14M16 5v14', stop:'M6 6h12v12H6z',
+  dock:'M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7',
+  battery:'M3 7h16v10H3zM22 10v4M6 10h8v4H6z',
+  chevron:'M9 5l7 7-7 7', alert:'M12 3L2 21h20L12 3zM12 9v5M12 17v1',
+  wash:'M5 15a7 7 0 0012 4M19 9A7 7 0 007 5M17 15v4h4M7 9V5H3',
+  dry:'M3 8h12a3 3 0 10-3-3M3 12h17M3 16h12a3 3 0 11-3 3',
+  bin:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
+  water:'M12 3S5 11 5 15a7 7 0 0014 0c0-4-7-12-7-12z',
+};
+const EUREKA_STATION_STATES = {
+  idle:'Standby', charging:'Charging', filling_water:'Filling water', washing:'Washing mops',
+  drying:'Drying mops', air_drying:'Air-drying mops', error:'Station error', charged:'Fully charged',
+  sleeping:'Sleeping', self_cleaning:'Cleaning the tray', emptying:'Emptying dust',
+  cutting_hair:'Cutting hair', waiting_to_charge:'Waiting to charge', draining:'Draining water',
+};
+const EUREKA_FAULTS = {
+  "battery_low": "Battery low",
+  "bumper_stuck": "Bumper stuck",
+  "cannot_leave_station": "Cannot leave the station",
+  "carpet_while_mopping": "Carpet detected while mopping",
+  "cliff_sensor_blocked": "Cliff sensor blocked",
+  "dust_bin_missing": "Dust bin missing",
+  "hair_cut_failed": "Hair cutting failed",
+  "mapping_fault": "Mapping fault",
+  "mop_disc_dropped": "Mop disc dropped",
+  "mop_disc_stuck": "Mop disc stuck",
+  "narrow_area": "Stuck in a narrow area",
+  "no_go_zone": "Started in a no-go zone",
+  "none": "No fault",
+  "overheated": "Robot too hot",
+  "radar_blocked": "Radar blocked",
+  "radar_cover_stuck": "Radar cover stuck",
+  "radar_error": "Radar error",
+  "radar_stuck": "Radar stuck",
+  "recharge_failed": "Recharging failed",
+  "relocation_failed": "Relocation failed",
+  "robot_failure": "Robot failure",
+  "roller_brush_stuck": "Roller brush stuck",
+  "side_brush_stuck": "Side brush stuck",
+  "tilted": "Robot tilted",
+  "trapped": "Robot trapped",
+  "unknown": "Unknown fault",
+  "wheel_stuck": "Wheel stuck",
+  "wheel_suspended": "Wheel suspended",
+  "air_dry_failed": "Mop air-drying failed",
+  "clean_tank_overfull": "Clean water tank overfull",
+  "drainage_fault": "Drainage fault",
+  "dust_bag_full": "Dust bag full",
+  "dust_bag_missing": "Dust bag missing",
+  "dust_collection_failed": "Dust collection failed",
+  "heater_fault": "Heater fault",
+  "mop_disc_misplaced": "Mop disc not installed properly",
+  "mop_wash_failed": "Mop wash failed",
+  "self_cleaning_fault": "Self-cleaning fault",
+  "station_bluetooth": "Station Bluetooth not connected",
+  "station_communication": "Robot–station communication fault",
+  "task_interrupted": "Task cannot continue",
+  "wash_tray_full": "Wash tray full",
+  "wash_tray_misplaced": "Wash tray not installed properly",
+  "waste_tank_full": "Dirty water tank full",
+  "water_filling_fault": "Water filling fault",
+  "water_tank_empty": "Clean water tank empty"
+};
+const EUREKA_OPTIONS = {
+  vacuum_and_mop:'Vacuum and mop', vacuum:'Vacuum', mop:'Mop', vacuum_then_mop:'Vacuum then mop',
+  every_clean:'Every clean', every_3_cleans:'Every 3 cleans', every_5_cleans:'Every 5 cleans',
+  every_10_m2:'Every 10 m²', every_12_m2:'Every 12 m²', every_15_m2:'Every 15 m²',
+  hot_2h:'Hot air · 2 hours', hot_3h:'Hot air · 3 hours', air_6h:'Air drying · 6 hours',
+  off:'Off', soft:'Quiet', normal:'Normal', high:'High', low:'Low', max:'Max',
+};
+const eurekaIcon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${EUREKA_ICONS[name] || EUREKA_ICONS.wash}"/></svg>`;
+
 class EurekaRobotCard extends HTMLElement {
-  constructor() { super(); this.attachShadow({mode:'open'}); this._busy=false; this._rooms=new Set(); this._repeats=1; }
+  constructor() {
+    super(); this.attachShadow({mode:'open'});
+    this._busy=false; this._rooms=new Set(); this._repeats=1; this._panels={};
+  }
   static getConfigElement() { return document.createElement('eureka-robot-card-editor'); }
   static getStubConfig(hass) {
-    return {entity:Object.values(hass?.entities || {}).find(e=>e.entity_id.startsWith('vacuum.')&&e.platform==='eureka_robot')?.entity_id || ''};
+    return {entity:Object.values(hass?.entities || {}).find(e=>e.entity_id.startsWith('vacuum.') && e.platform==='eureka_robot')?.entity_id || ''};
   }
   setConfig(config) {
     if (config.entity && !config.entity.startsWith('vacuum.')) throw new Error('Select a vacuum entity');
-    if (this._config?.entity!==config.entity) this._rooms.clear();
+    if (this._config?.entity!==config.entity) {
+      this._rooms.clear(); this._panels={}; this._error=''; this._picking=false; this._pendingFocus=undefined;
+      this.shadowRoot.replaceChildren();
+    }
     this._config={...config}; this.render();
   }
-  // HA pushes hass on every state change in the house; rebuilding the card each time
-  // destroys an open <select>. Re-render only when this robot's entities change,
-  // and wait while the user has a select open.
-  set hass(hass) {
-    this._hass=hass;
-    let sig;
-    try { sig=this._signature(); } catch (err) { sig=undefined; }
-    if (sig===this._sig) return;
-    if (this._picking) { this._stale=true; return; }
-    this.render();
+  _related() {
+    const h=this._hass, device=h?.entities?.[this._config?.entity]?.device_id;
+    return Object.values(h?.entities || {}).filter(e=>device && e.device_id===device && e.platform==='eureka_robot');
   }
   _signature() {
     const h=this._hass, id=this._config?.entity;
     if (!h || !id) return '';
-    if (h.entities!==this._entitiesRef || id!==this._idsFor) {
-      const device=h.entities?.[id]?.device_id;
-      this._ids=[id,...Object.values(h.entities || {}).filter(e=>device && e.device_id===device && e.entity_id!==id).map(e=>e.entity_id)];
-      this._entitiesRef=h.entities;this._idsFor=id;
-    }
-    return [h.locale?.language || h.language,...this._ids.map(e=>`${e}:${h.states[e]?.last_updated || ''}`)].join('|');
+    // Include actual state/attributes: registry changes and renamed entities also matter.
+    const ids=[...new Set([id,...this._related().map(e=>e.entity_id)])];
+    return JSON.stringify(ids.map(e=>[e,h.states[e]]));
+  }
+  set hass(hass) {
+    this._hass=hass;
+    const sig=this._signature();
+    if (sig===this._sig) return;
+    if (this._picking) { this._stale=true; return; }
+    this.render();
   }
   _pickDone() { this._picking=false; if (this._stale) { this._stale=false; this.render(); } }
-  getCardSize() { return 8; }
-  // HA swaps the card for a bare "Configuration error" if setting hass throws, and
-  // keeps it until the dashboard reloads; never let a render error escape.
+  _pickerKey(event) {
+    if([' ', 'Enter', 'ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp'].includes(event.key))this._picking=true;
+    else if(event.key==='Escape')this._pickDone();
+  }
+  getCardSize() { return 11+Object.values(this._panels).filter(Boolean).length*2; }
   render() {
     try { this._render(); }
-    catch (err) { console.error('eureka-robot-card', err); this._sig=undefined; }
+    catch (err) { console.error('eureka-robot-card',err); this._sig=undefined; }
   }
   _fmt(state) {
-    try { return this._hass.formatEntityState?.(state) ?? state.state; } catch (err) { return state.state; }
+    // Card copy stays English, independently of the HA profile language.
+    if(['robot_fault','station_fault'].includes(state?.attributes?.eureka_role) && EUREKA_FAULTS[state.state])return EUREKA_FAULTS[state.state];
+    const text=String(state?.state ?? 'Unknown').replaceAll('_',' ');
+    return text.charAt(0).toUpperCase()+text.slice(1);
   }
   _render() {
     if (!this._hass || !this._config) return;
-    this._sig=this._signature();
     const h=this._hass, root=this.shadowRoot;
-    const es=(h.locale?.language || h.language || '').startsWith('es');
-    const w=es ? {offline:'Sin conexión',start:'Iniciar',pause:'Pausar',stop:'Detener',dock:'Volver a base',wash:'Lavar mopas',empty:'Vaciar polvo',dry:'Secar mopas',stopDry:'Detener secado',basin:'Limpiar bandeja',unknown:'Desconocido',mode:'Modo de limpieza',water:'Agua',fan:'Succión',rooms:'Habitaciones',selected:'Limpiar selección',repeats:'Repeticiones',area:'Área',time:'Tiempo',pick:'Selecciona una aspiradora Eureka en el editor.',room:'Habitación',checkWater:'Revisar agua'} :
-      {offline:'Offline',start:'Start',pause:'Pause',stop:'Stop',dock:'Dock',wash:'Wash mops',empty:'Empty dust',dry:'Dry mops',stopDry:'Stop drying',basin:'Clean basin',unknown:'Unknown',mode:'Cleaning mode',water:'Water',fan:'Suction',rooms:'Rooms',selected:'Clean selected',repeats:'Repeats',area:'Area',time:'Time',pick:'Select an Eureka vacuum in the card editor.',room:'Room',checkWater:'Check water'};
-    if (!this._config.entity) { root.innerHTML='<ha-card style="display:block;padding:20px"></ha-card>'; root.firstChild.textContent=w.pick; return; }
-    const s=h.states[this._config.entity], offline=!s || ['unavailable','unknown'].includes(s.state), features=s?.attributes.supported_features || 0;
-    const labels=es ? {docked:'En la base',cleaning:'Limpiando',paused:'En pausa',returning:'Regresando',idle:'En espera',error:'Error'} :
-      {docked:'Docked',cleaning:'Cleaning',paused:'Paused',returning:'Returning',idle:'Idle',error:'Error'};
-    const device=h.entities?.[this._config.entity]?.device_id;
-    const related=Object.values(h.entities || {}).filter(e=>device && e.device_id===device && e.platform==='eureka_robot');
+    const focused=root.activeElement?.dataset.focus || (!this._busy && this._pendingFocus);
+    for (const panel of root.querySelectorAll('details')) this._panels[panel.dataset.panel]=panel.open;
+    this._sig=this._signature(); this._stale=false;
+    if (!this._config.entity) {
+      root.innerHTML='<ha-card style="display:block;padding:24px">Select a Eureka vacuum in the card editor.</ha-card>'; return;
+    }
+    const s=h.states[this._config.entity];
+    const offline=!s || ['unavailable','unknown'].includes(s.state);
+    const features=s?.attributes.supported_features || 0;
+    const related=this._related();
     const find=role=>related.find(e=>h.states[e.entity_id]?.attributes.eureka_role===role)?.entity_id;
     const entity=role=>h.states[find(role)];
-    const known=state=>state && !['unknown','unavailable'].includes(state.state);
+    const known=e=>e && !['unknown','unavailable'].includes(e.state);
+    const station=entity('station_status');
+    const stationText=known(station) ? EUREKA_STATION_STATES[station.state] || this._fmt(station) : '';
+    const stationBusy=known(station) && !['idle','charging','charged','sleeping','waiting_to_charge'].includes(station.state);
     root.innerHTML=`<style>
-      :host{display:block}*{box-sizing:border-box}ha-card{display:block;padding:20px;background:var(--ha-card-background,var(--card-background-color));color:var(--primary-text-color);overflow:hidden}
-      header{display:flex;gap:14px;align-items:center}header>div{min-width:0}.icon{width:48px;height:48px;flex-shrink:0;color:var(--primary-color)}
-      h2{font:600 18px var(--paper-font-body1_-_font-family,sans-serif);margin:0;overflow-wrap:anywhere}h3{font:600 14px sans-serif;margin:0 0 10px}
-      p{margin:5px 0;color:var(--secondary-text-color)}.actions,.station-actions,.room-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-      button,select{min-height:44px;padding:10px 12px;border:1px solid var(--divider-color);border-radius:12px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit}
-      button{flex:1;cursor:pointer}button.primary,button[aria-pressed=true]{background:var(--primary-color);color:var(--text-primary-color,white);border-color:transparent}
-      button:disabled,select:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid var(--primary-color);outline-offset:3px}
-      .section{margin-top:18px;padding-top:16px;border-top:1px solid var(--divider-color)}.settings,.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-      label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;color:var(--secondary-text-color)}select{width:100%;min-width:0;font-size:14px}.settings label:first-child{grid-column:1/-1}
-      .metrics{margin-top:16px;font-size:13px}.metric strong{display:block;font-size:18px;color:var(--primary-text-color)}.error{color:var(--error-color);overflow-wrap:anywhere}.alert{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;padding:10px 12px;border-radius:12px;background:rgba(var(--rgb-error-color,219,68,55),.12);color:var(--error-color)}.alert span{flex:1 1 160px;font-weight:600;overflow-wrap:anywhere}.alert button{flex:0 0 auto}[hidden]{display:none!important}
-      @media(max-width:340px){ha-card{padding:14px}button{padding:10px}.actions,.station-actions{gap:6px}}
-      </style><ha-card><header><svg class="icon" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="25" r="19" stroke="currentColor" stroke-width="2"/><rect x="18" y="10" width="12" height="7" rx="3" stroke="currentColor" stroke-width="2"/><path d="M13 32h22M20 23h8" stroke="currentColor" stroke-width="2"/></svg><div><h2></h2><p class="state" role="status"></p><p class="battery"></p></div></header><div class="alert" hidden><span></span></div><div class="actions"></div><div class="metrics"></div><div class="settings section" hidden></div><div class="station section" hidden><p></p><div class="station-actions"></div></div><div class="rooms section" hidden><h3></h3><div class="room-chips"></div><div class="room-footer actions"></div></div><p class="error" role="alert" hidden></p></ha-card>`;
+      :host{display:block;--e-accent:var(--primary-color,#326d50);--e-text:var(--primary-text-color,#222c27);--e-muted:var(--secondary-text-color,#737e76);--e-surface:var(--secondary-background-color,#f3f6f2);--e-line:var(--divider-color,#e5eae3);font-family:var(--ha-font-family-body,var(--paper-font-body1_-_font-family,system-ui,sans-serif))}*{box-sizing:border-box}
+      ha-card{display:block;padding:24px;border-radius:var(--ha-card-border-radius,24px);background:var(--ha-card-background,var(--card-background-color,#fff));color:var(--e-text);overflow:hidden;border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--e-line));box-shadow:var(--ha-card-box-shadow,none)}
+      header{display:flex;justify-content:space-between;align-items:center;gap:12px}header>div:first-child{min-width:0}h2{font-size:14px;font-weight:650;margin:0;overflow-wrap:anywhere}.eyebrow{font-size:11px;color:var(--e-muted);margin:5px 0 0}.battery-wrap{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--e-muted);flex-shrink:0}.battery-wrap svg{width:20px;height:20px}.battery{font-variant-numeric:tabular-nums}
+      .hero{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0}.hero>div:first-child{min-width:0}.state{font-size:clamp(24px,7vw,30px);font-weight:650;letter-spacing:-.8px;line-height:1.15;margin:0;overflow-wrap:anywhere}.substate{color:var(--e-muted);font-size:12px;line-height:1.5;margin:8px 0 0;overflow-wrap:anywhere}.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--e-accent);margin-right:6px}.robot{width:88px;height:88px;flex-shrink:0;border-radius:50%;background:var(--e-surface);display:grid;place-items:center}.robot svg{width:64px;height:64px;color:var(--e-accent)}
+      .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;background:var(--e-surface);padding:16px 18px;border-radius:16px;margin:0 0 18px}.metric+.metric{border-left:1px solid var(--e-line);padding-left:20px}.metric strong{display:block;font-size:24px;line-height:1.2;letter-spacing:-.5px;font-weight:600;font-variant-numeric:tabular-nums}.metric small{font-size:12px;font-weight:400;letter-spacing:0;color:var(--e-muted)}.metric p{font-size:11px;color:var(--e-muted);margin:5px 0 0}
+      button,select{font:inherit;color:var(--e-text);min-height:44px;border:1px solid var(--e-line);border-radius:12px;background:var(--e-surface)}button{cursor:pointer;padding:11px 13px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:550;overflow-wrap:anywhere}button svg{height:18px;width:18px;flex-shrink:0}button.primary{background:var(--e-accent);background:color-mix(in srgb,var(--e-accent) 14%,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--e-accent);border-color:transparent;font-weight:650}button:disabled,select:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--e-accent);outline-offset:3px}
+      .actions{display:flex;gap:8px}.actions .primary{flex:1}.actions .icon-only{width:48px;flex-shrink:0;padding:10px}.setting-summary{font-size:11px;color:var(--e-muted);line-height:1.65;margin:17px 0 0;overflow-wrap:anywhere}.panels{margin-top:18px;border-top:1px solid var(--e-line)}details{border-bottom:1px solid var(--e-line)}details:last-child{border-bottom:0}summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 0;min-height:48px;cursor:pointer;list-style:none;font-size:12px;font-weight:550}summary::-webkit-details-marker{display:none}.panel-status{display:flex;align-items:center;gap:8px;min-width:0;color:var(--e-muted);font-size:11px;font-weight:400;text-align:right}.panel-status>span{overflow-wrap:anywhere}.panel-status svg{width:15px;height:15px;flex-shrink:0}details[open] .panel-status svg{transform:rotate(90deg)}
+      .panel-content{padding:0 0 16px}.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.settings label{display:flex;flex-direction:column;gap:7px;font-size:11px;color:var(--e-muted);min-width:0}.settings label:first-child{grid-column:1/-1}select{padding:10px;font-size:13px;width:100%;min-width:0}.station-actions,.room-chips{display:flex;flex-wrap:wrap;gap:8px}.station-actions button{flex:1 1 120px}.station-settings{margin-top:18px;padding-top:16px;border-top:1px solid var(--e-line)}.preference-note{margin:12px 0 0}.preference-switch{width:100%;justify-content:space-between;grid-column:1/-1}.preference-switch .switch-value{font-size:11px;color:var(--e-accent)}.room-chips button{flex:0 1 auto;max-width:100%}.room-chips button[aria-pressed=true]{background:var(--e-accent);background:color-mix(in srgb,var(--e-accent) 14%,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--e-accent);border-color:var(--e-accent)}.room-footer{display:flex;align-items:end;gap:8px;margin-top:14px}.room-footer label{display:flex;flex-direction:column;gap:6px;font-size:11px;color:var(--e-muted);width:80px;flex-shrink:0}.room-footer button{flex:1}.helper{font-size:11px;line-height:1.6;color:var(--e-muted);margin:0 0 12px}
+      .alert{display:flex;align-items:start;gap:10px;margin:0 0 18px;padding:13px;border-radius:12px;background:color-mix(in srgb,var(--error-color,#b94735) 10%,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--error-color,#b94735);font-size:12px;line-height:1.5;flex-wrap:wrap}.alert>svg{width:18px;height:18px;flex-shrink:0}.alert-copy{flex:1;min-width:130px;overflow-wrap:anywhere}.alert-copy strong{display:block;margin-bottom:3px}.alert button{flex:0 1 auto}.error{font-size:12px;line-height:1.6;color:var(--error-color,#b94735);margin:16px 0 0;overflow-wrap:anywhere}.command-status{font-size:11px;color:var(--e-muted);margin:14px 0 0}.is-offline .robot{opacity:.45}.is-offline .dot{background:var(--e-muted)}[hidden]{display:none!important}
+      @media(max-width:340px){ha-card{padding:18px}.hero{margin:22px 0}.robot{width:68px;height:68px}.robot svg{width:52px;height:52px}.metrics{padding:14px}.metric+.metric{padding-left:16px}.actions{gap:6px}.actions .icon-only{width:44px}.station-actions button{flex-basis:110px}}
+      @media(prefers-reduced-motion:no-preference){button{transition:transform 150ms ease-out}button:active:not(:disabled){transform:scale(.98)}}
+      </style><ha-card><header><div><h2></h2><p class="eyebrow">Robot vacuum</p></div><div class="battery-wrap" hidden>${eurekaIcon('battery')}<span class="battery"></span></div></header><div class="hero"><div><p class="state" role="status"></p><p class="substate"><span class="dot"></span><span></span></p></div><div class="robot" aria-hidden="true"><svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="42" r="29" stroke="currentColor" stroke-width="1.6"/><path d="M19 54h42M36 42h8M40 38v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="30" y="18" width="20" height="13" rx="6.5" stroke="currentColor" stroke-width="1.5"/><circle cx="40" cy="65" r="1.6" fill="currentColor"/></svg></div></div><div class="metrics" hidden></div><div class="alert" role="alert" hidden>${eurekaIcon('alert')}<div class="alert-copy"><strong>Attention needed</strong><span></span></div></div><div class="actions"></div><p class="setting-summary" hidden></p><div class="panels"><details data-panel="rooms" hidden><summary data-focus="panel-rooms">Rooms<span class="panel-status"><span></span>${eurekaIcon('chevron')}</span></summary><div class="panel-content"><p class="helper">Choose rooms, then start the selected clean.</p><div class="room-chips"></div><div class="room-footer"></div></div></details><details data-panel="settings" hidden><summary data-focus="panel-settings">Cleaning settings<span class="panel-status">${eurekaIcon('chevron')}</span></summary><div class="panel-content settings"></div></details><details data-panel="station" hidden><summary data-focus="panel-station">Station<span class="panel-status"><span></span>${eurekaIcon('chevron')}</span></summary><div class="panel-content"><p class="helper"></p><div class="station-actions"></div><div class="station-settings settings" hidden></div><p class="helper preference-note" hidden>Manual auto-empty interval applies when Smart auto-empty is off.</p></div></details></div><p class="command-status" role="status" hidden></p><p class="error" role="alert" hidden></p></ha-card>`;
+    root.querySelector('ha-card').lang='en';
+    root.querySelector('ha-card').classList.toggle('is-offline',offline);
     root.querySelector('h2').textContent=s?.attributes.friendly_name || 'Eureka';
-    const stationLabels=es ? {idle:'En espera',charging:'Cargando',filling_water:'Llenando agua',washing:'Lavando',drying:'Secando',air_drying:'Ventilando',error:'Error',charged:'Cargado',sleeping:'En reposo',self_cleaning:'Limpiando bandeja',emptying:'Vaciando polvo',cutting_hair:'Cortando pelo',waiting_to_charge:'Esperando carga',draining:'Vaciando agua'} : {};
-    // Busy station work (mop wash, refill, drying…) shows next to the robot state.
-    const st=entity('station_status'), stationText=known(st) ? stationLabels[st.state] || this._fmt(st) : '';
-    const busy=known(st) && !['idle','charging','charged','sleeping','waiting_to_charge'].includes(st.state) && ['docked','cleaning'].includes(s?.state);
-    root.querySelector('.state').textContent=offline ? w.offline : (labels[s.state] || w.unknown)+(busy ? ` · ${stationText}` : '');
-    const battery=entity('battery'); root.querySelector('.battery').textContent=known(battery) ? `${battery.state}%` : '';
-    const addButton=(parent,label,handler,enabled=true,primary=false)=>{
-      const b=document.createElement('button');b.textContent=label;b.disabled=offline || this._busy || !enabled;
-      b.className=primary?'primary':'';b.onclick=handler;parent.append(b);return b;
+    const stateLabels={docked:'Docked',cleaning:'Cleaning',paused:'Paused',returning:'Returning to dock',idle:'Idle',error:'Error'};
+    root.querySelector('.state').textContent=offline ? 'Offline' : stateLabels[s.state] || this._fmt(s);
+    root.querySelector('.substate>span:last-child').textContent=offline ? 'Robot is unavailable' : stationBusy ? `Station · ${stationText}` :
+      ({cleaning:'Cleaning in progress',paused:'Cleaning is paused',returning:'Heading back to the station',docked:stationText || 'Ready for your next clean',idle:'Ready for your next clean',error:'Check the alert below'}[s.state] || 'Robot status');
+    const battery=entity('battery');
+    if (known(battery)) {
+      const wrap=root.querySelector('.battery-wrap');wrap.hidden=false;
+      wrap.querySelector('.battery').textContent=`${battery.state}%`;wrap.setAttribute('aria-label',`Battery ${battery.state}%`);
+    }
+    const addButton=(parent,label,handler,{enabled=true,primary=false,icon,action,iconOnly=false}={})=>{
+      const b=document.createElement('button');b.type='button';
+      if(icon) b.innerHTML=eurekaIcon(icon);
+      if(!iconOnly) {const span=document.createElement('span');span.textContent=label;b.append(span);}
+      b.setAttribute('aria-label',label);b.title=label;
+      b.disabled=offline || this._busy || !enabled;
+      b.className=[primary?'primary':'',iconOnly?'icon-only':''].filter(Boolean).join(' ');
+      b.dataset.focus=action || label;
+      if(action) b.dataset.action=action;
+      b.onclick=handler;parent.append(b);return b;
     };
+    const metrics=root.querySelector('.metrics');
+    for(const [role,label,unit] of [['cleaned_area','Recorded area','m²'],['clean_time','Recorded time','min']]) {
+      const e=entity(role);if(!known(e)) continue;
+      const metric=document.createElement('div');metric.className='metric';metric.dataset.metric=role;
+      const strong=document.createElement('strong');strong.textContent=`${e.state} `;
+      const small=document.createElement('small');small.textContent=unit;strong.append(small);
+      const p=document.createElement('p');p.textContent=label;metric.append(strong,p);metrics.append(metric);metrics.hidden=false;
+    }
     const faults=['robot_fault','station_fault'].map(entity).filter(e=>known(e) && e.state!=='none');
-    const alert=root.querySelector('.alert'), shortage=entity('water_shortage')?.state==='on';
-    if (faults.length || shortage) {
-      alert.hidden=false;alert.setAttribute('role','alert');
-      alert.querySelector('span').textContent=faults.map(e=>this._fmt(e)).join(' · ') || this._fmt(entity('water_shortage'));
+    const shortage=entity('water_shortage')?.state==='on';
+    if(!offline && (faults.length || shortage)) {
+      const alert=root.querySelector('.alert');alert.hidden=false;
+      alert.querySelector('.alert-copy span').textContent=faults.map(e=>this._fmt(e)).join(' · ') || 'Clean water tank empty';
       const check=find('check_water');
-      if (shortage && check) addButton(alert,w.checkWater,()=>this.call('button','press',check),s?.state==='docked' && h.states[check]?.state!=='unavailable',true);
+      if(shortage && check) addButton(alert,'Check water',()=>this.call('button','press',check),{enabled:s.state==='docked' && h.states[check]?.state!=='unavailable',icon:'water',action:'alert-check-water'});
     }
     const actions=root.querySelector('.actions');
-    if (['cleaning','returning'].includes(s?.state) && (features&4)) addButton(actions,w.pause,()=>this.call('vacuum','pause',this._config.entity),true,true);
-    else if (features&8192) addButton(actions,w.start,()=>this.call('vacuum','start',this._config.entity),true,true);
-    if (features&8) addButton(actions,w.stop,()=>this.call('vacuum','stop',this._config.entity));
-    if (features&16) addButton(actions,w.dock,()=>this.call('vacuum','return_to_base',this._config.entity));
-    for (const [role,label,unit] of [['cleaned_area',w.area,'m²'],['clean_time',w.time,'min']]) {
-      const value=entity(role);if (!known(value)) continue;
-      const metric=document.createElement('div');metric.className='metric';metric.textContent=label;
-      const strong=document.createElement('strong');strong.textContent=`${value.state} ${unit}`;metric.append(strong);root.querySelector('.metrics').append(metric);
-    }
-    const settings=root.querySelector('.settings');
-    const optionLabels=es ? {vacuum_and_mop:'Aspirar y fregar',vacuum:'Aspirar',mop:'Fregar',vacuum_then_mop:'Aspirar y luego fregar',off:'Apagado',soft:'Silenciosa',normal:'Normal',high:'Alta',low:'Baja',max:'Máxima'} :
-      {vacuum_and_mop:'Vacuum and mop',vacuum:'Vacuum',mop:'Mop',vacuum_then_mop:'Vacuum then mop',off:'Off',soft:'Quiet',normal:'Normal',high:'High',low:'Low',max:'Max'};
-    const addSelect=(label,options,current,handler,enabled=true)=>{
-      settings.hidden=false;const field=document.createElement('label');field.textContent=label;
-      const select=document.createElement('select');select.setAttribute('aria-label',label);select.disabled=offline || this._busy || !enabled;
-      if (!options.includes(current)) { const option=document.createElement('option');option.value='';option.textContent='—';option.disabled=true;select.append(option); }
-      for (const value of options) { const option=document.createElement('option');option.value=value;option.textContent=optionLabels[value] || value;select.append(option); }
-      select.value=current || '';select.onfocus=()=>this._picking=true;select.onblur=()=>this._pickDone();select.onchange=()=>{this._picking=false;this._stale=false;handler(select.value);};field.append(select);settings.append(field);
+    if(['cleaning','returning'].includes(s?.state) && (features&4)) addButton(actions,'Pause cleaning',()=>this.call('vacuum','pause',this._config.entity),{primary:true,icon:'pause',action:'pause'});
+    else if(features&8192) addButton(actions,s?.state==='paused'?'Resume cleaning':'Start cleaning',()=>this.call('vacuum','start',this._config.entity),{primary:true,icon:'play',action:'start'});
+    if(features&16) addButton(actions,'Return to dock',()=>this.call('vacuum','return_to_base',this._config.entity),{icon:'dock',iconOnly:true,action:'dock'});
+    if(features&8) addButton(actions,'Stop cleaning',()=>this.call('vacuum','stop',this._config.entity),{icon:'stop',iconOnly:true,action:'stop'});
+    const settingsPanel=root.querySelector('[data-panel="settings"]'), settings=settingsPanel.querySelector('.settings'), summaries=[];
+    const addSelect=(label,options,current,handler,{enabled=true,key,parent=settings,help}={})=>{
+      if(parent===settings)settingsPanel.hidden=false;
+      const field=document.createElement('label');field.textContent=label;
+      const select=document.createElement('select');select.setAttribute('aria-label',label);select.dataset.focus=key;
+      select.disabled=offline || this._busy || !enabled;
+      if(!options.includes(current)) {const option=document.createElement('option');option.value='';option.textContent='Unknown';option.disabled=true;select.append(option);}
+      for(const value of options) {const option=document.createElement('option');option.value=value;option.textContent=EUREKA_OPTIONS[value] || value;select.append(option);}
+      select.value=current || '';select.onfocus=()=>{if(!this._restoringFocus)this._picking=true;};select.onpointerdown=()=>this._picking=true;select.onkeydown=event=>this._pickerKey(event);select.onblur=()=>this._pickDone();
+      select.onchange=()=>{this._picking=false;handler(select.value);};field.append(select);if(help){const note=document.createElement("span");note.className="helper";note.textContent=help;field.append(note);}parent.append(field);
     };
-    for (const [role,label] of [['clean_mode',w.mode],['water_level',w.water]]) {
-      const id=find(role), e=h.states[id];
-      if (e?.attributes.options?.length) addSelect(label,e.attributes.options,e.state,value=>this.call('select','select_option',id,{option:value}),known(e));
-    }
-    if ((features&32) && s?.attributes.fan_speed_list?.length) addSelect(w.fan,s.attributes.fan_speed_list,s.attributes.fan_speed,value=>this.call('vacuum','set_fan_speed',this._config.entity,{fan_speed:value}));
-    const station=root.querySelector('.station');
-    station.querySelector('p').textContent=stationText;
-    for (const [role,label] of [['wash_mops',w.wash],['empty_dust',w.empty],['dry_mops',w.dry],['stop_drying',w.stopDry],['clean_station',w.basin]]) {
-      const id=find(role);if (!id) continue;station.hidden=false;
-      addButton(station.querySelector('.station-actions'),label,()=>this.call('button','press',id),s?.state==='docked' && h.states[id]?.state!=='unavailable');
-    }
-    const rooms=s?.attributes.rooms;
-    if (rooms && Object.keys(rooms).length) {
-      const section=root.querySelector('.rooms');section.hidden=false;section.querySelector('h3').textContent=w.rooms;
-      for (const id of [...this._rooms]) if (!(id in rooms)) this._rooms.delete(id);
-      for (const [id,name] of Object.entries(rooms)) {
-        const label=name===`Room ${id}` ? `${w.room} ${id}` : name;
-        const b=addButton(section.querySelector('.room-chips'),label,()=>{this._rooms.has(id)?this._rooms.delete(id):this._rooms.add(id);this.render();});
-        b.setAttribute('aria-pressed',String(this._rooms.has(id)));
-        if (this._rooms.size>=10 && !this._rooms.has(id)) b.disabled=true;
+    for(const [role,label] of [['clean_mode','Cleaning mode'],['water_level','Mopping intensity']]) {
+      const id=find(role),e=h.states[id];
+      if(e?.attributes.options?.length) {
+        addSelect(label,e.attributes.options,e.state,value=>this.call('select','select_option',id,{option:value}),{enabled:known(e),key:role});
+        if(known(e)) summaries.push(role==='clean_mode' ? EUREKA_OPTIONS[e.state] || this._fmt(e) : `Water ${EUREKA_OPTIONS[e.state] || e.state}`);
       }
-      const footer=section.querySelector('.room-footer');
-      const repeats=document.createElement('select');repeats.setAttribute('aria-label',w.repeats);repeats.style.width='auto';
-      for (const n of [1,2,3]) { const o=document.createElement('option');o.value=n;o.textContent=`×${n}`;repeats.append(o); }
-      repeats.value=this._repeats;repeats.disabled=offline || this._busy;repeats.onfocus=()=>this._picking=true;repeats.onblur=()=>this._pickDone();repeats.onchange=()=>{this._repeats=Number(repeats.value);this._picking=false;};footer.append(repeats);
-      addButton(footer,w.selected,()=>this.call('eureka_robot','clean_rooms',this._config.entity,{rooms:[...this._rooms].map(Number),repeats:this._repeats}),this._rooms.size>0,true);
     }
-    if (this._error) { const error=root.querySelector('.error');error.hidden=false;error.textContent=this._error; }
+    if((features&32) && s?.attributes.fan_speed_list?.length) {
+      addSelect('Suction',s.attributes.fan_speed_list,s.attributes.fan_speed,value=>this.call('vacuum','set_fan_speed',this._config.entity,{fan_speed:value}),{key:'fan'});
+      if(s.attributes.fan_speed) summaries.splice(Math.min(1,summaries.length),0,`Suction ${EUREKA_OPTIONS[s.attributes.fan_speed] || s.attributes.fan_speed}`);
+    }
+    if(summaries.length) {const p=root.querySelector('.setting-summary');p.hidden=false;p.textContent=summaries.join(' · ');}
+    const stationPanel=root.querySelector('[data-panel="station"]');
+    stationPanel.querySelector('.panel-status>span').textContent=offline?'Unavailable':stationText;
+    stationPanel.querySelector('.helper').textContent=s?.state==='docked' ? 'Station controls are available while the robot is docked.' : 'Dock the robot to use station controls.';
+    for(const [role,label,icon] of [['wash_mops','Wash mops','wash'],['stop_washing','Stop washing','stop'],['empty_dust','Empty dust','bin'],['dry_mops','Dry mops','dry'],['stop_drying','Stop drying','stop'],['clean_station','Clean tray','wash'],['check_water','Check water','water']]) {
+      const id=find(role);if(!id)continue;
+      stationPanel.hidden=false;
+      // Keep stop actions where they are useful, based only on reported station state.
+      if(role==='stop_washing' && station?.state!=='washing') continue;
+      if(role==='stop_drying' && !['drying','air_drying'].includes(station?.state)) continue;
+      addButton(stationPanel.querySelector('.station-actions'),label,()=>this.call('button','press',id),{enabled:s?.state==='docked' && h.states[id]?.state!=='unavailable',icon,action:role});
+    }
+    const stationSettings=stationPanel.querySelector('.station-settings');
+    for(const [role,label] of [['mop_wash_area','Mop wash frequency'],['auto_empty_frequency','Manual auto-empty interval'],['tray_clean_frequency','Tray cleaning frequency'],['drying_program','Drying program']]) {
+      const id=find(role),e=h.states[id];if(!e?.attributes.options?.length || !known(e))continue;
+      stationPanel.hidden=false;stationSettings.hidden=false;
+      addSelect(label,e.attributes.options,e.state,value=>this.call('select','select_option',id,{option:value}),{key:role,parent:stationSettings,enabled:role!=='tray_clean_frequency' || entity('auto_drying')?.state==='on',help:role==='tray_clean_frequency' && entity('auto_drying')?.state!=='on'?'Enable Automatic drying to change this setting.':undefined});
+    }
+    for(const [role,label,parent] of [['carpet_boost','Carpet boost',settings],['auto_drying','Automatic drying',stationSettings],['smart_auto_empty','Smart auto-empty',stationSettings]]) {
+      const id=find(role),e=h.states[id];if(!e || !['on','off'].includes(e.state))continue;
+      if(parent===settings)settingsPanel.hidden=false;else{stationPanel.hidden=false;stationSettings.hidden=false;}
+      const b=addButton(parent,label,()=>this.call('switch',e.state==='on'?'turn_off':'turn_on',id),{action:role});
+      b.classList.add('preference-switch');b.setAttribute('role','switch');b.setAttribute('aria-checked',String(e.state==='on'));
+      const value=document.createElement('span');value.className='switch-value';value.textContent=e.state==='on'?'On':'Off';b.append(value);
+    }
+    stationPanel.querySelector('.preference-note').hidden=stationSettings.hidden || !find('auto_empty_frequency');
+    const rooms=s?.attributes.rooms;
+    if(rooms && Object.keys(rooms).length) {
+      const section=root.querySelector('[data-panel="rooms"]');section.hidden=false;
+      for(const id of [...this._rooms]) if(!(id in rooms))this._rooms.delete(id);
+      section.querySelector('.panel-status>span').textContent=this._rooms.size?`${this._rooms.size} selected`:'Select rooms';
+      for(const [id,name] of Object.entries(rooms)) {
+        const b=addButton(section.querySelector('.room-chips'),name,()=>{this._rooms.has(id)?this._rooms.delete(id):this._rooms.add(id);this.render();},{action:`room-${id}`,enabled:this._rooms.size<10 || this._rooms.has(id)});
+        b.setAttribute('aria-pressed',String(this._rooms.has(id)));
+      }
+      const footer=section.querySelector('.room-footer'),label=document.createElement('label');label.textContent='Passes';
+      const repeat=document.createElement('select');repeat.setAttribute('aria-label','Cleaning passes');repeat.dataset.focus='repeats';repeat.disabled=offline || this._busy;
+      for(const n of [1,2,3]) {const option=document.createElement('option');option.value=n;option.textContent=`${n}×`;repeat.append(option);}
+      repeat.value=this._repeats;repeat.onfocus=()=>{if(!this._restoringFocus)this._picking=true;};repeat.onpointerdown=()=>this._picking=true;repeat.onkeydown=event=>this._pickerKey(event);repeat.onblur=()=>this._pickDone();
+      repeat.onchange=()=>{this._repeats=Number(repeat.value);this._picking=false;if(this._stale)this.render();};label.append(repeat);footer.append(label);
+      addButton(footer,'Clean selected',()=>this.call('eureka_robot','clean_rooms',this._config.entity,{rooms:[...this._rooms].map(Number),repeats:this._repeats}),{enabled:this._rooms.size>0,primary:true,icon:'play',action:'clean-rooms'});
+    } else this._rooms.clear();
+    for(const panel of root.querySelectorAll('details')) {
+      panel.open=!!this._panels[panel.dataset.panel];
+      panel.ontoggle=()=>{if(panel.isConnected)this._panels[panel.dataset.panel]=panel.open;};
+    }
+    root.querySelector('.panels').hidden=[...root.querySelectorAll('details')].every(e=>e.hidden);
+    if(this._busy) {const status=root.querySelector('.command-status');status.hidden=false;status.textContent='Sending command…';}
+    if(this._error) {const error=root.querySelector('.error');error.hidden=false;error.textContent=this._error;}
+    if(focused) {
+      const target=[...root.querySelectorAll('[data-focus]')].find(e=>e.dataset.focus===focused);
+      if(target && !target.disabled) {
+        this._restoringFocus=true;target.focus({preventScroll:true});this._restoringFocus=false;this._pendingFocus=undefined;
+      }
+    }
   }
   async call(domain,service,entity_id,data={}) {
+    if(this._busy) return;
+    const commandEntity=this._config.entity;
+    this._pendingFocus=this.shadowRoot.activeElement?.dataset.focus;
     this._busy=true;this._error='';this.render();
-    try { await this._hass.callService(domain,service,{entity_id,...data}); if (service==='clean_rooms') this._rooms.clear(); }
-    catch (err) { this._error=err.message || String(err); }
-    finally { this._busy=false;this.render(); }
+    try {
+      await this._hass.callService(domain,service,{entity_id,...data});
+      if(service==='clean_rooms' && this._config.entity===commandEntity)this._rooms.clear();
+    } catch(err) {if(this._config.entity===commandEntity)this._error=err.message || String(err);}
+    finally {this._busy=false;this.render();}
   }
 }
 class EurekaRobotCardEditor extends HTMLElement {
-  setConfig(config) { this._config={...config};this.render(); }
-  set hass(hass) { this._hass=hass;this.render(); }
+  setConfig(config) {this._config={...config};this.render();}
+  set hass(hass) {this._hass=hass;this.render();}
   render() {
-    if (!this._hass || !this._config) return;
-    if (!this._form) {
+    if(!this._hass || !this._config)return;
+    if(!this._form) {
       this._form=document.createElement('ha-form');this._form.schema=[{name:'entity',selector:{entity:{domain:'vacuum',integration:'eureka_robot'}}}];
       this._form.computeLabel=()=>'Eureka vacuum';
       this._form.addEventListener('value-changed',e=>{this._config={...this._config,...e.detail.value};this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:this._config},bubbles:true,composed:true}));});this.append(this._form);
@@ -159,7 +302,7 @@ class EurekaRobotCardEditor extends HTMLElement {
     this._form.hass=this._hass;this._form.data=this._config;
   }
 }
-if (!customElements.get('eureka-robot-card')) customElements.define('eureka-robot-card',EurekaRobotCard);
-if (!customElements.get('eureka-robot-card-editor')) customElements.define('eureka-robot-card-editor',EurekaRobotCardEditor);
+if(!customElements.get('eureka-robot-card'))customElements.define('eureka-robot-card',EurekaRobotCard);
+if(!customElements.get('eureka-robot-card-editor'))customElements.define('eureka-robot-card-editor',EurekaRobotCardEditor);
 window.customCards=window.customCards || [];
-if (!window.customCards.some(c=>c.type==='eureka-robot-card')) window.customCards.push({type:'eureka-robot-card',name:'Eureka Robot',description:'Local Eureka robot controls',preview:true});
+if(!window.customCards.some(c=>c.type==='eureka-robot-card'))window.customCards.push({type:'eureka-robot-card',name:'Eureka Robot',description:'Local Eureka robot controls',preview:true});

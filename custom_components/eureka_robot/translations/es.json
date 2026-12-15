@@ -181,6 +181,9 @@
       },
       "clean_room": {
         "name": "Limpiar habitación"
+      },
+      "stop_washing": {
+        "name": "Detener lavado"
       }
     },
     "select": {
@@ -198,6 +201,56 @@
       },
       "room": {
         "name": "Habitación"
+      },
+      "auto_empty_frequency": {
+        "name": "Manual auto-empty interval",
+        "state": {
+          "off": "Off",
+          "every_clean": "Every clean",
+          "every_3_cleans": "Every 3 cleans",
+          "every_5_cleans": "Every 5 cleans"
+        }
+      },
+      "tray_clean_frequency": {
+        "name": "Tray cleaning frequency",
+        "state": {
+          "off": "Off",
+          "every_clean": "Every clean",
+          "every_3_cleans": "Every 3 cleans",
+          "every_5_cleans": "Every 5 cleans"
+        }
+      },
+      "drying_program": {
+        "name": "Drying program",
+        "state": {
+          "hot_2h": "Hot air · 2 hours",
+          "hot_3h": "Hot air · 3 hours",
+          "air_6h": "Air drying · 6 hours"
+        }
+      },
+      "mop_wash_area": {
+        "name": "Frecuencia de lavado del mopa",
+        "state": {
+          "every_10_m2": "Cada 10 m²",
+          "every_12_m2": "Cada 12 m²",
+          "every_15_m2": "Cada 15 m²"
+        }
+      }
+    },
+    "number": {
+      "voice_volume": {
+        "name": "Volumen de voz"
+      }
+    },
+    "switch": {
+      "carpet_boost": {
+        "name": "Refuerzo en alfombras"
+      },
+      "auto_drying": {
+        "name": "Secado automático"
+      },
+      "smart_auto_empty": {
+        "name": "Autovaciado inteligente"
       }
     }
   },

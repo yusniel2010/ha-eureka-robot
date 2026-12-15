@@ -10,6 +10,8 @@ from .frame import build_frame
 
 FAN_LEVELS = {"off": 0, "soft": 1, "normal": 2, "high": 3, "low": 4, "max": 5}
 CLEAN_MODES = {"vacuum_and_mop": 0, "vacuum": 1, "mop": 2, "vacuum_then_mop": 3}
+DRYING_PROGRAMS = {"hot_2h": 5, "hot_3h": 6, "air_6h": 7}
+FREQUENCIES = (0, 1, 3, 5)
 ACTION_BODIES = {
     "start": "aa010104",
     "resume": "aa010106",
@@ -24,13 +26,34 @@ ACTION_BODIES = {
     "stop_drying": "aa015c00",
 }
 
+# Mop wash frequency: wash the mop after this many m² (official app offers these three).
+MOP_WASH_AREAS = (10, 12, 15)
+
 
 def command_frame(action: str, value=None) -> bytes:
     if action in ACTION_BODIES:
         if value is not None:
             raise EurekaCommandError("This command takes no parameters")
         return build_frame(bytes.fromhex(ACTION_BODIES[action]))
-    if action == "fan" and value in FAN_LEVELS:
+    if action == "volume" and type(value) is int and 0 <= value <= 99:
+        body = bytes((0xAA, 1, 0x93, value))
+    elif (
+        action == "mop_wash"
+        and isinstance(value, tuple)
+        and len(value) == 5
+        and all(type(v) is int and 0 <= v <= 255 for v in value)
+        and value[1] in MOP_WASH_AREAS
+    ):
+        body = bytes((0xAA, 1, 0x59, *value))
+    elif action == "carpet_boost" and type(value) is bool:
+        body = bytes((0xAA, 1, 0x52, int(value)))
+    elif action in ("auto_drying", "smart_auto_empty") and type(value) is bool:
+        body = bytes((0xAA, 1, 0x9C, 4 if action == "auto_drying" else 51, int(value)))
+    elif action in ("auto_empty_frequency", "tray_clean_frequency") and type(value) is int and value in FREQUENCIES:
+        body = bytes((0xAA, 1, 0x56, 1 if action == "auto_empty_frequency" else 2, value))
+    elif action == "drying_program" and isinstance(value, str) and value in DRYING_PROGRAMS:
+        body = bytes((0xAA, 1, 0x9B, DRYING_PROGRAMS[value]))
+    elif action == "fan" and value in FAN_LEVELS:
         body = bytes((0xAA, 1, 0x50, FAN_LEVELS[value]))
     elif action == "mode" and value in CLEAN_MODES:
         body = bytes((0xAA, 1, 0x58, CLEAN_MODES[value]))

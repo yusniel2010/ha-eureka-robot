@@ -64,10 +64,10 @@ class Transport:
                                 reply[10:13] == frame[10:13]
                                 or (
                                     frame[9] == 3
-                                    and frame[10:13] == b"\xaa\x02\x28"
+                                    and frame[10:12] == b"\xaa\x02"
                                     and reply[10] == 0xAA
                                     and reply[11] in (1, 2)
-                                    and reply[12] == 0x28
+                                    and reply[12] == frame[12]
                                 )
                             ):
                                 return reply

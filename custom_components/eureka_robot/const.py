@@ -9,5 +9,7 @@ PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.SELECT,
+    Platform.NUMBER,
+    Platform.SWITCH,
 ]
-VERSION = "0.6.0"
+VERSION = "0.7.0"

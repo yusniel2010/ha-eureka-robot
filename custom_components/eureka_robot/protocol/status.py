@@ -124,6 +124,12 @@ class Status:
     robot_fault: str | None = None
     station_fault: str | None = None
     has_task: bool | None = False
+    volume: int | None = None
+    carpet_boost: bool | None = None
+    auto_empty_frequency: int | None = None
+    tray_clean_frequency: int | None = None
+    auto_drying: bool | None = None
+    smart_auto_empty: bool | None = None
 
     @property
     def activity(self) -> str | None:
@@ -169,6 +175,12 @@ def decode_status(frame: bytes) -> Status:
         battery if battery <= 100 else None,
         frame[18],
         frame[20],
+        volume=frame[21] if frame[21] <= 100 else None,
+        carpet_boost=bool(frame[29]) if frame[29] in (0, 1) else None,
+        auto_empty_frequency=frame[38] if frame[38] in (0, 1, 3, 5) else None,
+        tray_clean_frequency=frame[67] if len(frame) > 68 and frame[67] in (0, 1, 3, 5) else None,
+        auto_drying=bool(frame[66] & 16) if len(frame) > 67 else None,
+        smart_auto_empty=bool(frame[80] & 2) if len(frame) > 81 else None,
         area=frame[19] + ((frame[32] & 15) << 8),
         clean_minutes=frame[24] + ((frame[32] >> 4) << 8),
         has_mop=bool(frame[28] & 1),
@@ -209,3 +221,24 @@ def decode_rooms(frame: bytes) -> dict[int, str]:
         for i in range(count)
         if (room := frame[start + i * stride]) != 0
     }
+
+
+def decode_mop_wash(frame: bytes) -> tuple[int, ...]:
+    """Mop wash settings from the `aa 02 93` query (reply function `aa 01 93`).
+
+    Fields: mode, wash area (m²), wash intensity, custom area, custom intensity.
+    """
+    if (len(frame) < 19 or frame[0] != 0xAA or frame[1] + 1 != len(frame)
+        or frame[2] != 0xB8 or frame[9] != 3 or frame[10] != 0xAA
+        or frame[11] not in (1, 2) or frame[12] != 0x93 or sum(frame[1:]) & 255):
+        raise EurekaProtocolError("Invalid mop wash settings response")
+    return tuple(frame[13:18])
+
+
+def decode_drying_program(frame: bytes) -> str | None:
+    """Read the existing program without assuming a default for unknown modes."""
+    if (len(frame) < 15 or frame[0] != 0xAA or frame[1] + 1 != len(frame)
+        or frame[2] != 0xB8 or frame[9] != 3 or frame[10:13] != b"\xaa\x01\x94"
+        or sum(frame[1:]) & 255):
+        raise EurekaProtocolError("Invalid drying settings response")
+    return {5: "hot_2h", 6: "hot_3h", 7: "air_6h"}.get(frame[13])

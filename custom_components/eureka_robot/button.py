@@ -7,6 +7,7 @@ from .entity import EurekaEntity
 
 ACTIONS = {
     "wash_mops": ("wash", "mdi:water-sync"),
+    "stop_washing": ("stop_washing", "mdi:water-off"),
     "empty_dust": ("empty", "mdi:delete-empty"),
     "dry_mops": ("dry", "mdi:weather-windy"),
     "stop_drying": ("stop_drying", "mdi:fan-off"),

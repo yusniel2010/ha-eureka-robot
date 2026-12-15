@@ -10,7 +10,7 @@ from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN
-from .protocol.commands import CLEAN_MODES, FAN_LEVELS
+from .protocol.commands import CLEAN_MODES, FAN_LEVELS, DRYING_PROGRAMS, MOP_WASH_AREAS
 from .protocol.errors import EurekaError, EurekaOutcomeUnknownError
 from .protocol.status import WATER_SHORTAGE, Status
 
@@ -34,6 +34,10 @@ class EurekaCoordinator(DataUpdateCoordinator[Status]):
         self.rooms = {}
         self.selected_room = None
         self._rooms_updated = 0.0
+        self._settings_updated = 0.0
+        self._wash_updated = 0.0
+        self.drying_program = None
+        self.mop_wash = None
 
     async def _async_update_data(self):
         try:
@@ -44,6 +48,22 @@ class EurekaCoordinator(DataUpdateCoordinator[Status]):
                 raise UpdateFailed(str(err)) from err
             return self.data
         self.failures = 0
+        if status.auto_drying is not None and time.monotonic() - self._settings_updated >= 60:
+            self._settings_updated = time.monotonic()
+            try:
+                value = await self.client.drying_program()
+                self.drying_program = value if value in DRYING_PROGRAMS else None
+            except EurekaError:
+                self.drying_program = None
+                _LOGGER.debug("Optional drying settings query unavailable")
+        if time.monotonic() - self._wash_updated >= 60:
+            self._wash_updated = time.monotonic()
+            try:
+                value = await self.client.mop_wash()
+                self.mop_wash = value if _valid_mop_wash(value) else None
+            except EurekaError:
+                self.mop_wash = None
+                _LOGGER.debug("Optional mop wash settings query unavailable")
         finished = (
             self.data is not None
             and self.data.has_task is True
@@ -64,7 +84,21 @@ class EurekaCoordinator(DataUpdateCoordinator[Status]):
     async def command(self, action, value=None):
         if action in STATION_ACTIONS and self.data.activity != "docked":
             raise ServiceValidationError("Robot must be on the station")
+        if action in {"volume", "carpet_boost", "auto_empty_frequency", "tray_clean_frequency", "auto_drying", "smart_auto_empty"} and getattr(self.data, action) is None:
+            raise ServiceValidationError("Refresh settings before changing this preference")
+        if action == "drying_program" and self.drying_program is None:
+            raise ServiceValidationError("Drying program is unavailable; refresh settings first")
+        if action == "mop_wash_area":
+            if self.mop_wash is None:
+                raise ServiceValidationError("Mop wash settings are unavailable; refresh settings first")
+            action, value = "mop_wash", (self.mop_wash[0], value, *self.mop_wash[2:])
+        if action == "tray_clean_frequency" and self.data.auto_drying is not True:
+            raise ServiceValidationError("Enable automatic drying before changing tray cleaning frequency")
         before = self.data
+        if action in ("drying_program", "auto_drying"):
+            self._settings_updated = 0.0
+        if action == "mop_wash":
+            self._wash_updated = 0.0
         try:
             if value is None:
                 await self.client.command(action)
@@ -181,6 +215,15 @@ class EurekaCoordinator(DataUpdateCoordinator[Status]):
         await self.async_request_refresh()
 
 
+def _valid_mop_wash(value):
+    return (
+        isinstance(value, tuple)
+        and len(value) == 5
+        and all(type(v) is int for v in value)
+        and value[1] in MOP_WASH_AREAS
+    )
+
+
 def _observed_transition(action, value, before, after):
     """Require a new reported target state, not a pre-existing condition."""
 
@@ -200,6 +243,8 @@ def _observed_transition(action, value, before, after):
             return status.station_status == 10
         if action == "dry":
             return status.station_status in (4, 5) or status.work_status == 16
+        if action in {"volume", "carpet_boost", "auto_empty_frequency", "tray_clean_frequency", "auto_drying", "smart_auto_empty"}:
+            return getattr(status, action) == value
         if action == "fan":
             return status.fan == FAN_LEVELS.get(value)
         if action == "water":
