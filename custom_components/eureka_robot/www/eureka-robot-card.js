@@ -362,7 +362,7 @@ class EurekaRobotCard extends HTMLElement {
     this.render();
   }
   getCardSize() { return 6; }
-  getGridOptions() { return {columns:6, rows:'auto', min_columns:4}; }
+  getGridOptions() { return {columns:12, rows:'auto', min_columns:6, min_rows:4}; }
   _fmt(state) {
     if(['robot_fault','station_fault'].includes(state?.attributes?.eureka_role) && EUREKA_FAULTS[state.state])return EUREKA_FAULTS[state.state];
     const text=String(state?.state ?? 'Unknown').replaceAll('_',' ');
@@ -408,14 +408,14 @@ class EurekaRobotCard extends HTMLElement {
     const mapAvailable=!!entity('map');
     root.innerHTML=`<style>
       :host{display:block}
-      ha-card{display:block;--e-accent:var(--primary-color,#326d50);--e-muted:var(--secondary-text-color,#737e76);--e-line:var(--divider-color,#e5eae3);--e-bg:var(--ha-card-background,var(--card-background-color,#fff));--e-ok:var(--success-color,#2fb36d);--e-info:var(--info-color,#2f7df6);--e-warn:var(--warning-color,#f0a02a);--e-bad:var(--error-color,#d9473b);
+      ha-card{display:block;container-type:inline-size;--e-accent:var(--primary-color,#326d50);--e-muted:var(--secondary-text-color,#737e76);--e-line:var(--divider-color,#e5eae3);--e-bg:var(--ha-card-background,var(--card-background-color,#fff));--e-ok:var(--success-color,#2fb36d);--e-info:var(--info-color,#2f7df6);--e-warn:var(--warning-color,#f0a02a);--e-bad:var(--error-color,#d9473b);
         --e-state:var(--e-muted);position:relative;overflow:hidden;padding:20px;border-radius:var(--ha-card-border-radius,28px);color:var(--primary-text-color,#222);font-family:var(--ha-font-family-body,var(--paper-font-body1_-_font-family,inherit));
         background:radial-gradient(120% 70% at 50% 18%,color-mix(in srgb,var(--e-state) 16%,transparent),transparent 70%),var(--e-bg);transition:background .4s}
       ha-card[data-view=charging],ha-card[data-view=docked],ha-card[data-view=station],ha-card[data-view=sleep]{--e-state:var(--e-ok)}
       ha-card[data-view=cleaning]{--e-state:var(--e-info)}ha-card[data-view=paused],ha-card[data-view=returning]{--e-state:var(--e-warn)}ha-card[data-view=error]{--e-state:var(--e-bad)}
       .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.top>div{min-width:0}
       .name{margin:0;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--e-muted);overflow-wrap:anywhere}
-      .status{display:flex;align-items:center;gap:10px;margin:6px 0 0}.status h2{margin:0;font-size:clamp(24px,7vw,30px);font-weight:650;letter-spacing:-.8px;line-height:1.1;overflow-wrap:anywhere}
+      .status{display:flex;align-items:center;gap:10px;margin:6px 0 0}.status h2{margin:0;font-size:clamp(24px,7vw,30px);font-weight:650;letter-spacing:-.8px;line-height:1.1;overflow-wrap:break-word;hyphens:auto}
       .sub{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--e-muted);overflow-wrap:anywhere}
       .batt{display:flex;align-items:center;gap:5px;flex-shrink:0;padding:7px 11px;border-radius:999px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--e-state) 14%,transparent);color:var(--e-state)}
       .batt .mdi{width:19px;height:19px}
@@ -436,13 +436,14 @@ class EurekaRobotCard extends HTMLElement {
       .stat{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 12px;border-radius:16px;background:color-mix(in srgb,var(--e-muted) 9%,transparent)}
       .stat>div{min-width:0}.stat .mdi{width:20px;height:20px;flex-shrink:0;color:var(--e-state)}.stat strong{display:block;font-size:16px;line-height:1.15;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stat small{display:block;font-size:10.5px;color:var(--e-muted);margin-top:2px}
       .alert{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:11px 13px;border-radius:14px;background:color-mix(in srgb,var(--e-bad) 12%,transparent);color:var(--e-bad);font-size:12.5px;line-height:1.4}.alert .mdi{width:20px;height:20px;flex-shrink:0}.alert span{flex:1;min-width:0;overflow-wrap:anywhere}
-      .actions{display:flex;gap:8px}
+      .actions{display:flex;flex-wrap:wrap;gap:8px}
       button.act{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;min-width:48px;padding:0 14px;border-radius:16px;cursor:pointer;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--e-muted) 12%,transparent);color:var(--primary-text-color,#222);-webkit-tap-highlight-color:transparent;transition:transform .12s,filter .15s}
       button.act:hover{filter:brightness(.96)}button.act:active{transform:scale(.96)}button.act:focus-visible{outline:2px solid var(--e-accent);outline-offset:2px}
       button.act.primary{flex:1;background:var(--e-state);color:#fff}button.act:disabled{opacity:.45;cursor:default;pointer-events:none}
       button.act .mdi{width:22px;height:22px}
       .error{margin:12px 0 0;font-size:12px;color:var(--e-bad);overflow-wrap:anywhere}
       ha-card.offline .stage{opacity:.5;filter:grayscale(1)}
+      @container (max-width:300px){.stats{grid-template-columns:1fr}.stat:nth-child(3){grid-column:auto}button.act.primary{flex:1 1 100%}.actions button.act:not(.primary){flex:1}.stat strong{white-space:normal}}
       [hidden]{display:none!important}
     </style><ha-card data-view="${view.key}" class="${offline?'offline':''}" lang="en">
       <div class="top"><div><p class="name"></p><div class="status"><h2></h2></div><p class="sub" role="status"></p></div><div class="batt" hidden></div></div>
