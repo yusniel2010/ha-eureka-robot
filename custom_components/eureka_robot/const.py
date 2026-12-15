@@ -13,4 +13,4 @@ PLATFORMS = [
     Platform.SWITCH,
     Platform.IMAGE,
 ]
-VERSION = "0.9.0"
+VERSION = "0.9.1"
