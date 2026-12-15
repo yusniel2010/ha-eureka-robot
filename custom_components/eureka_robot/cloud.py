@@ -17,7 +17,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
 from .map_render import render
+from .protocol.midea_map import MIDEA_HOSTS, fetch_room_names
 from .protocol.cloud_map import CloudMapState, stream_request
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,6 +29,12 @@ CONF_CLOUD_MAP = "cloud_map"
 CONF_CERTIFICATE = "certificate"
 CONF_DEVICE_ID = "cloud_device_id"
 CONF_BROKER = "cloud_broker"
+CONF_USER_ID = "cloud_user_id"
+CONF_SN8 = "cloud_sn8"
+CONF_REGION = "cloud_region"
+CONF_PICTURE = "cloud_picture"
+CONF_STATE_PICTURES = "cloud_state_pictures"
+NAMES_INTERVAL = timedelta(minutes=30)
 DEFAULT_BROKER = "connect-us-prod.mzrobo.com"
 PRODUCT_ID = "750Y000R"
 KEEPALIVE = timedelta(seconds=20)
@@ -67,13 +76,14 @@ def validate_certificate(pem: str, scratch_path: str) -> bool:
 
 
 class EurekaCloudMap:
-    def __init__(self, hass: HomeAssistant, entry_id: str, coordinator, cert_path: str, device_id: str, broker: str):
+    def __init__(self, hass: HomeAssistant, entry_id: str, coordinator, cert_path: str, device_id: str, broker: str, names_source: tuple[str, str, str] | None = None):
         self.hass = hass
         self.entry_id = entry_id
         self.coordinator = coordinator
         self.cert_path = cert_path
         self.device_id = device_id
         self.broker = broker
+        self.names_source = names_source  # (region, user id, sn8) when signed in
         self.state = CloudMapState()
         self.image: bytes | None = None
         self.meta: dict = {}
@@ -93,6 +103,9 @@ class EurekaCloudMap:
         self._client.loop_start()
         self._unsubs.append(async_track_time_interval(self.hass, self._async_keepalive, KEEPALIVE))
         self._unsubs.append(self.coordinator.async_add_listener(self._robot_updated))
+        if self.names_source:
+            self.hass.async_create_task(self.async_refresh_names())
+            self._unsubs.append(async_track_time_interval(self.hass, self._async_names_tick, NAMES_INTERVAL))
 
     def _build_client(self) -> mqtt.Client:
         client = mqtt.Client(
@@ -211,3 +224,23 @@ class EurekaCloudMap:
         self.image, self.meta = result
         self.updated = datetime.now(timezone.utc)
         async_dispatcher_send(self.hass, signal_map_updated(self.entry_id))
+
+    async def _async_names_tick(self, _now) -> None:
+        await self.async_refresh_names()
+
+    async def async_refresh_names(self) -> None:
+        """Room names as set in the official app (best effort; never blocks the map)."""
+        region, user_id, sn8 = self.names_source
+        base = MIDEA_HOSTS.get(region)
+        if not base or not user_id or not sn8:
+            return
+        try:
+            names = await fetch_room_names(
+                async_get_clientsession(self.hass), base, self.device_id, user_id, sn8
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Could not read room names from the cloud", exc_info=True)
+            return
+        if names and names != self.coordinator.app_room_names:
+            self.coordinator.app_room_names = names
+            self.coordinator.async_update_listeners()

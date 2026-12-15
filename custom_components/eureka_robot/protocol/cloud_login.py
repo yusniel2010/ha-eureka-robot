@@ -41,6 +41,11 @@ class CloudCredentials:
     device_id: str
     broker: str
     region: str
+    user_id: str = ""
+    sn8: str = ""
+    model: str = ""
+    picture: str = ""
+    state_pictures: dict | None = None
 
 
 def _headers(token: str | None = None) -> dict[str, str]:
@@ -75,7 +80,7 @@ async def _json(response: aiohttp.ClientResponse):
         return None
 
 
-async def _login_region(session, region, email, password) -> tuple[str, str | None] | None:
+async def _login_region(session, region, email, password) -> tuple[str, str | None, str] | None:
     """Return (access, refresh) tokens for this region, None to try the next, else raise."""
     url = f"{HOSTS[region]}/auth/login/email-password?clientId={CLIENT_ID}"
     try:
@@ -99,7 +104,7 @@ async def _login_region(session, region, email, password) -> tuple[str, str | No
     refresh = (data.get("data") or {}).get("refreshToken")
     if not token:
         raise CloudError("Login reply had no token")
-    return token, refresh
+    return token, refresh, str((data.get("data") or {}).get("userId") or "")
 
 
 async def _fetch_certificate(session, host, token) -> tuple[str, str]:
@@ -116,7 +121,7 @@ async def _fetch_certificate(session, host, token) -> tuple[str, str]:
     return certificate, broker
 
 
-async def _fetch_device_id(session, host, token) -> str:
+async def _fetch_device(session, host, token) -> dict:
     url = f"{host}/app/devices?version=1&isShared=false"
     async with session.get(url, headers=_headers(token), timeout=TIMEOUT) as response:
         data = await _json(response)
@@ -133,7 +138,7 @@ async def _fetch_device_id(session, host, token) -> str:
         product = device.get("product")
         return isinstance(product, dict) and "J15" in str(product.get("productModel", ""))
 
-    return str(next((d for d in robots if is_j15(d)), robots[0])["deviceId"])
+    return next((d for d in robots if is_j15(d)), robots[0])
 
 
 async def login(session: aiohttp.ClientSession, email: str, password: str) -> CloudCredentials:
@@ -154,8 +159,20 @@ async def login(session: aiohttp.ClientSession, email: str, password: str) -> Cl
         if unreachable == len(HOSTS):
             raise CloudUnreachable("The Eureka cloud cannot be reached")
         raise CloudAuthError("Account not found in any region")
-    token, _refresh = tokens
+    token, _refresh, user_id = tokens
     host = HOSTS[region]
     certificate, broker = await _fetch_certificate(session, host, token)
-    device_id = await _fetch_device_id(session, host, token)
-    return CloudCredentials(certificate, device_id, broker, region)
+    device = await _fetch_device(session, host, token)
+    product = device.get("product") if isinstance(device.get("product"), dict) else {}
+    images = product.get("workStateImage") if isinstance(product.get("workStateImage"), dict) else {}
+    return CloudCredentials(
+        certificate,
+        str(device["deviceId"]),
+        broker,
+        region,
+        user_id=user_id,
+        sn8=str(product.get("sn8") or ""),
+        model=str(product.get("productModel") or ""),
+        picture=str(product.get("bigPic") or images.get("defaultImage") or ""),
+        state_pictures={k: v for k, v in images.items() if isinstance(v, str) and v.startswith("https://")},
+    )

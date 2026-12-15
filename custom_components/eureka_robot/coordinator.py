@@ -39,6 +39,7 @@ class EurekaCoordinator(DataUpdateCoordinator[Status]):
         self.drying_program = None
         self.mop_wash = None
         self.cloud = None
+        self.app_room_names = {}
 
     async def _async_update_data(self):
         try:
@@ -175,8 +176,8 @@ class EurekaCoordinator(DataUpdateCoordinator[Status]):
         return status
 
     def room_names(self):
-        """Robot room IDs labelled with the HA area the user mapped them to."""
-        names = {room: f"Room {room}" for room in self.rooms}
+        """Room labels: HA area the user mapped > name set in the app > "Room N"."""
+        names = {room: self.app_room_names.get(room) or f"Room {room}" for room in self.rooms}
         registry = er.async_get(self.hass)
         entity_id = registry.async_get_entity_id(
             "vacuum", DOMAIN, f"{self.config_entry.entry_id}_vacuum"

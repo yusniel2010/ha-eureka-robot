@@ -18,6 +18,9 @@ from .cloud import (
     CONF_CERTIFICATE,
     CONF_CLOUD_MAP,
     CONF_DEVICE_ID,
+    CONF_REGION,
+    CONF_SN8,
+    CONF_USER_ID,
     DEFAULT_BROKER,
     EurekaCloudMap,
     certificate_path,
@@ -85,6 +88,8 @@ async def _async_start_cloud_map(hass: HomeAssistant, entry: ConfigEntry, coordi
         cloud = EurekaCloudMap(
             hass, entry.entry_id, coordinator, path,
             options[CONF_DEVICE_ID], options.get(CONF_BROKER) or DEFAULT_BROKER,
+            (options.get(CONF_REGION, ""), options.get(CONF_USER_ID, ""), options.get(CONF_SN8, ""))
+            if options.get(CONF_USER_ID) else None,
         )
         await cloud.async_start()
     except Exception:  # noqa: BLE001 - the map is optional

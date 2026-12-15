@@ -65,7 +65,16 @@ class EurekaVacuum(EurekaEntity, StateVacuumEntity):
         return {
             **self._attr_extra_state_attributes,
             "rooms": self.coordinator.room_names(),
+            **self._picture_attributes(),
         }
+
+    def _picture_attributes(self):
+        """Product photos from the cloud sign-in (loaded by the card from the vendor CDN)."""
+        options = self.coordinator.config_entry.options
+        picture = options.get("cloud_picture")
+        if not picture:
+            return {}
+        return {"picture": picture, "picture_states": options.get("cloud_state_pictures") or {}}
 
     def _handle_coordinator_update(self):
         self._check_segments()
@@ -83,7 +92,8 @@ class EurekaVacuum(EurekaEntity, StateVacuumEntity):
 
     async def async_get_segments(self):
         return [
-            Segment(id=str(room), name=f"Room {room}") for room in self.coordinator.rooms
+            Segment(id=str(room), name=self.coordinator.app_room_names.get(room) or f"Room {room}")
+            for room in self.coordinator.rooms
         ]
 
     async def async_clean_segments(self, segment_ids, **kwargs):

@@ -21,6 +21,11 @@ from .cloud import (
     CONF_CERTIFICATE,
     CONF_CLOUD_MAP,
     CONF_DEVICE_ID,
+    CONF_PICTURE,
+    CONF_REGION,
+    CONF_SN8,
+    CONF_STATE_PICTURES,
+    CONF_USER_ID,
     DEFAULT_BROKER,
     validate_certificate,
 )
@@ -275,6 +280,11 @@ class EurekaOptionsFlow(OptionsFlow):
                         CONF_DEVICE_ID: creds.device_id,
                         CONF_CERTIFICATE: creds.certificate,
                         CONF_BROKER: creds.broker,
+                        CONF_REGION: creds.region,
+                        CONF_USER_ID: creds.user_id,
+                        CONF_SN8: creds.sn8,
+                        CONF_PICTURE: creds.picture,
+                        CONF_STATE_PICTURES: creds.state_pictures or {},
                     }
                 )
         return self.async_show_form(
