@@ -87,7 +87,7 @@ data:
 
 ## Rooms
 
-The robot only reports room numbers locally (names live in the Eureka cloud), so rooms start as `Room 1`, `Room 2`, and so on. Map them to your Home Assistant areas once:
+The robot only reports room numbers locally, so rooms start as `Room 1`, `Room 2`, and so on. If you enabled the **Live map** below and signed in with your Eureka account, rooms take the names you gave them in the Eureka app automatically. Otherwise, or if you prefer your own names, map them to your Home Assistant areas once (areas take priority over app names):
 
 1. **Find which number is which room:** pick a room in the **Room** select and press **Clean room**. Watch where the robot goes, then dock it.
 2. **Map them:** open the vacuum entity's settings, go to its area mapping, and assign each `Room N` to a Home Assistant area (Kitchen, Bedroom…). Leave unused ones empty.
@@ -109,7 +109,7 @@ The robot only publishes its live map and position to the Eureka cloud, not to y
 
 1. **Settings → Devices & services → Eureka Robot (Local) → Configure → Sign in with your Eureka email and password.**
 2. Home Assistant signs in once, finds your robot and saves only a certificate for the map (never your password).
-3. A **Map** image entity appears and the dashboard card shows it with tappable rooms, the robot's position and a **Clean N rooms** button.
+3. A **Map** image entity appears, rooms take the names you set in the Eureka app, and the dashboard card shows it with tappable rooms, the robot's position and a **Clean N rooms** button.
 
 Good to know:
 - It needs an account created with an **email and password**. If you sign in to the Eureka app with Google or Facebook, the sign-in option will not work; create a password in the app, or use **Advanced: paste the account certificate**.
@@ -119,7 +119,14 @@ Good to know:
 
 ## Dashboard card
 
-A compact card: the live map when enabled, robot state, battery, cleaned area and time, and one main action (start, pause or resume) next to dock and stop. Rooms, cleaning settings and the station open as collapsible panels: room chips with passes, mode/mopping/suction, station actions (wash, stop washing, empty, dry, check water) and station settings. Robot and station faults appear in a banner at the top. Card text is in English; it follows your light or dark theme.
+Two views in one card:
+
+- **Dashboard view (default):** the robot's photo with a glowing, state-coloured ring and a badge that changes with the robot (green bolt while charging, check when fully charged, play while cleaning, pause, return-to-dock, alert on faults), battery, cleaned area and time, mode, and quick buttons: start/pause/resume, dock, stop and options.
+- **Popup (tap the robot or the options button):** the live map with tappable rooms when enabled, rooms with passes, cleaning settings (mode, mopping, suction) and the station (wash, stop washing, empty, dry, check water, station settings).
+
+Robot and station faults appear as a banner. Card text is in English; it follows your light or dark theme. Card options: `mode: full` shows the popup content directly in the dashboard, `name` renames it, and `image` sets your own photo URL.
+
+The robot photo is loaded by your browser from Eureka's image server and only when you have signed in under **Live map**; without it (or with `image:` set to your own file under `/local/`) the card shows a plain icon.
 
 1. Set up the integration first. The card is registered automatically; you don't need to add a resource.
 2. Fully reload the browser (on the mobile app, close and reopen it).
@@ -137,7 +144,7 @@ entity: vacuum.eureka_j15_pro_ultra
 1. Check that the integration is set up and the `vacuum` entity exists.
 2. Enable **Advanced mode** in your user profile if you don't see Resources.
 3. Go to **Settings → Dashboards → ⋮ → Resources → Add resource**:
-   - **URL:** `/eureka_robot/eureka-robot-card.js?v=0.8.0`
+   - **URL:** `/eureka_robot/eureka-robot-card.js?v=0.9.0`
    - **Type:** JavaScript module
 4. Save and fully reload the browser (`Ctrl+Shift+R` / `Cmd+Shift+R`).
 
@@ -146,7 +153,7 @@ Opening that URL on your Home Assistant address must show JavaScript code. A **4
 If you manage resources in YAML, add this once to `lovelace.resources`:
 
 ```yaml
-- url: /eureka_robot/eureka-robot-card.js?v=0.8.0
+- url: /eureka_robot/eureka-robot-card.js?v=0.9.0
   type: module
 ```
 
@@ -270,7 +277,7 @@ data:
 
 ## Habitaciones
 
-Localmente el robot solo reporta números de habitación (los nombres se guardan en la nube de Eureka), así que al principio aparecen como `Room 1`, `Room 2`, etc. Asígnalas a tus áreas de Home Assistant una sola vez:
+Localmente el robot solo reporta números de habitación, así que al principio aparecen como `Room 1`, `Room 2`, etc. Si activaste el **Mapa en vivo** de abajo e iniciaste sesión con tu cuenta de Eureka, las habitaciones toman automáticamente los nombres que les pusiste en la app de Eureka. Si no, o si prefieres tus propios nombres, asígnalas a tus áreas de Home Assistant una sola vez (las áreas tienen prioridad sobre los nombres de la app):
 
 1. **Descubre cuál es cuál:** elige una habitación en el selector **Habitación** y pulsa **Limpiar habitación**. Mira adónde va el robot y luego mándalo a la base.
 2. **Asígnalas:** abre los ajustes de la entidad de la aspiradora, entra en la asignación de áreas y asigna cada `Room N` a un área de Home Assistant (Cocina, Dormitorio…). Deja vacías las que no uses.
@@ -292,7 +299,7 @@ El robot solo publica su mapa y su posición en vivo en la nube de Eureka, no en
 
 1. **Ajustes → Dispositivos y servicios → Eureka Robot (Local) → Configurar → Iniciar sesión con tu correo y contraseña de Eureka.**
 2. Home Assistant inicia sesión una vez, encuentra tu robot y guarda solo un certificado para el mapa (nunca tu contraseña).
-3. Aparece una entidad de imagen **Mapa** y la tarjeta del dashboard la muestra con habitaciones que se pueden tocar, la posición del robot y un botón **Clean N rooms**.
+3. Aparece una entidad de imagen **Mapa**, las habitaciones toman los nombres que les pusiste en la app de Eureka y la tarjeta del dashboard la muestra con habitaciones que se pueden tocar, la posición del robot y un botón **Clean N rooms**.
 
 Conviene saber:
 - Necesita una cuenta creada con **correo y contraseña**. Si inicias sesión en la app de Eureka con Google o Facebook, el inicio de sesión no funcionará; crea una contraseña en la app, o usa **Avanzado: pegar el certificado de la cuenta**.
@@ -302,7 +309,14 @@ Conviene saber:
 
 ## Tarjeta del dashboard
 
-Una tarjeta compacta: el mapa en vivo si está activado, estado del robot, batería, área y tiempo de limpieza, y una acción principal (iniciar, pausar o reanudar) junto a volver a la base y detener. Habitaciones, ajustes de limpieza y la base se abren como paneles desplegables: botones de habitaciones con pasadas, modo/fregado/succión, acciones de la base (lavar, detener lavado, vaciar, secar, revisar agua) y ajustes de la base. Las fallas del robot y de la base aparecen en un aviso arriba. Los textos de la tarjeta están en inglés y sigue tu tema claro u oscuro.
+Dos vistas en una tarjeta:
+
+- **Vista del dashboard (por defecto):** la foto del robot con un halo del color del estado y una insignia que cambia con el robot (rayo verde al cargar, check al estar cargado, play al limpiar, pausa, volver a la base, alerta si hay fallas), batería, área y tiempo, modo, y botones rápidos: iniciar/pausar/reanudar, base, detener y opciones.
+- **Ventana emergente (toca el robot o el botón de opciones):** el mapa en vivo con habitaciones táctiles si está activado, habitaciones con pasadas, ajustes de limpieza (modo, fregado, succión) y la base (lavar, detener lavado, vaciar, secar, revisar agua, ajustes de la base).
+
+Las fallas del robot y de la base aparecen como un aviso. Los textos de la tarjeta están en inglés y siguen tu tema claro u oscuro. Opciones: `mode: full` muestra el contenido de la ventana directamente en el dashboard, `name` la renombra e `image` pone tu propia foto.
+
+La foto del robot la carga tu navegador desde el servidor de imágenes de Eureka y solo si iniciaste sesión en **Mapa en vivo**; sin eso (o con `image:` apuntando a tu propio archivo en `/local/`) la tarjeta muestra un icono simple.
 
 1. Configura primero la integración. La tarjeta se registra sola; no hace falta añadir un recurso.
 2. Recarga el navegador por completo (en la app móvil, ciérrala y vuelve a abrirla).
@@ -320,7 +334,7 @@ entity: vacuum.eureka_j15_pro_ultra
 1. Comprueba que la integración esté configurada y que exista la entidad `vacuum`.
 2. Activa el **Modo avanzado** en tu perfil si no ves Recursos.
 3. Ve a **Ajustes → Paneles de control → ⋮ → Recursos → Añadir recurso**:
-   - **URL:** `/eureka_robot/eureka-robot-card.js?v=0.8.0`
+   - **URL:** `/eureka_robot/eureka-robot-card.js?v=0.9.0`
    - **Tipo:** Módulo JavaScript
 4. Guarda y recarga el navegador por completo (`Ctrl+Shift+R` / `Cmd+Shift+R`).
 
@@ -329,7 +343,7 @@ Esa URL, abierta en la dirección de tu Home Assistant, debe mostrar código Jav
 Si administras los recursos en YAML, añade esto una sola vez a `lovelace.resources`:
 
 ```yaml
-- url: /eureka_robot/eureka-robot-card.js?v=0.8.0
+- url: /eureka_robot/eureka-robot-card.js?v=0.9.0
   type: module
 ```
 
