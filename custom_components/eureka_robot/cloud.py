@@ -79,6 +79,7 @@ class EurekaCloudMap:
         self.meta: dict = {}
         self.updated: datetime | None = None
         self.connected = False
+        self.error: str | None = None
         self._client: mqtt.Client | None = None
         self._connected_at = 0.0
         self._last_render = 0.0
@@ -104,6 +105,7 @@ class EurekaCloudMap:
         client.reconnect_delay_set(5, 300)
         client.on_connect = self._on_connect
         client.on_disconnect = self._on_disconnect
+        client.on_connect_fail = self._on_connect_fail
         client.on_message = self._on_message
         return client
 
@@ -124,9 +126,14 @@ class EurekaCloudMap:
     def _on_connect(self, client, userdata, flags, reason, properties=None):
         if reason.is_failure:
             _LOGGER.warning("Eureka cloud map connection refused: %s", reason)
+            self.hass.loop.call_soon_threadsafe(self._set_error, f"Cloud refused the connection ({reason})")
             return
         client.subscribe(f"map/{self.device_id}/up")
         self.hass.loop.call_soon_threadsafe(self._connected)
+
+    def _on_connect_fail(self, client, userdata):
+        _LOGGER.warning("Eureka cloud map could not reach %s:8883", self.broker)
+        self.hass.loop.call_soon_threadsafe(self._set_error, "Cannot reach the cloud broker")
 
     def _on_disconnect(self, client, userdata, flags, reason, properties=None):
         self.hass.loop.call_soon_threadsafe(self._set_connected, False)
@@ -142,8 +149,15 @@ class EurekaCloudMap:
         self._send("start")
 
     @callback
+    def _set_error(self, message: str) -> None:
+        self.error = message
+        async_dispatcher_send(self.hass, signal_map_updated(self.entry_id))
+
+    @callback
     def _set_connected(self, value: bool) -> None:
         self.connected = value
+        if value:
+            self.error = None
         async_dispatcher_send(self.hass, signal_map_updated(self.entry_id))
 
     def _send(self, command: str) -> None:

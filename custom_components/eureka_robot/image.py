@@ -31,16 +31,19 @@ class EurekaMapImage(EurekaEntity, ImageEntity):
 
     @callback
     def _updated(self) -> None:
-        self._attr_image_last_updated = self._cloud.updated
+        if self._cloud.updated is not None:
+            self._attr_image_last_updated = self._cloud.updated
         self.async_write_ha_state()
 
     @property
-    def available(self) -> bool:
-        return self._cloud.image is not None
-
-    @property
     def extra_state_attributes(self):
-        return {"eureka_role": "map", "cloud_connected": self._cloud.connected, **self._cloud.meta}
+        # Stay available while connecting so the card can say what is happening.
+        return {
+            "eureka_role": "map",
+            "cloud_connected": self._cloud.connected,
+            "cloud_error": self._cloud.error,
+            **self._cloud.meta,
+        }
 
     async def async_image(self) -> bytes | None:
         return self._cloud.image

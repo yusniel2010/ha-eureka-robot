@@ -249,9 +249,15 @@ class EurekaRobotCard extends HTMLElement {
     }
     stationPanel.querySelector('.preference-note').hidden=stationSettings.hidden || !find('auto_empty_frequency');
     const mapState=entity('map');
-    if(mapState && mapState.state!=='unavailable' && mapState.attributes.entity_picture && mapState.attributes.width) {
+    const mapReady=mapState && mapState.state!=='unavailable' && mapState.attributes.entity_picture && mapState.attributes.width;
+    if(mapState && !mapReady) {
+      const box=root.querySelector('.map'), m=mapState.attributes;
+      box.hidden=false;box.querySelector('.map-frame').hidden=true;
+      box.querySelector('.map-note').textContent=m.cloud_error ? `Cloud map: ${m.cloud_error}` : m.cloud_connected ? 'Cloud map connected · waiting for the robot map…' : 'Cloud map: connecting…';
+    }
+    if(mapReady && mapState.state!=='unavailable' && mapState.attributes.entity_picture && mapState.attributes.width) {
       const m=mapState.attributes, box=root.querySelector('.map'), frame=box.querySelector('.map-frame');
-      box.hidden=false;root.querySelector('ha-card').classList.add('has-map');
+      box.hidden=false;frame.hidden=false;root.querySelector('ha-card').classList.add('has-map');
       const maxH=this._config.map_height || 380;
       frame.style.aspectRatio=`${m.width} / ${m.height}`;frame.style.width=`min(100%, ${Math.round(maxH*m.width/m.height)}px)`;
       const img=frame.querySelector('img'), src=`${m.entity_picture}&v=${encodeURIComponent(mapState.state)}`;
